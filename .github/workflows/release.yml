@@ -52,43 +52,44 @@ jobs:
       - name: Stamp the version into the TOC
         run: |
           sed -i "s/^## Version:.*/## Version: ${{ steps.version.outputs.version }}/" \
-            Silvertongue/Silvertongue.toc
-          grep '^## Version:' Silvertongue/Silvertongue.toc
+            Silvertongue_Forever/Silvertongue_Forever.toc
+          grep '^## Version:' Silvertongue_Forever/Silvertongue_Forever.toc
 
       # Only the addon folder. Everything else in this repo -- tests, workflows,
       # notes -- is for working on it, not for running it.
       # Two names for the same archive. The versioned one is what people keep;
       # the plain one is what a download link can point at forever, since
-      # /releases/latest/download/Silvertongue.zip never changes.
+      # /releases/latest/download/Silvertongue_Forever.zip never changes.
       - name: Build the zip
         run: |
-          zip -r "Silvertongue-${{ steps.version.outputs.tag }}.zip" Silvertongue
-          cp "Silvertongue-${{ steps.version.outputs.tag }}.zip" Silvertongue.zip
-          unzip -l Silvertongue.zip | head -5
+          zip -r "Silvertongue_Forever-${{ steps.version.outputs.tag }}.zip" Silvertongue_Forever
+          cp "Silvertongue_Forever-${{ steps.version.outputs.tag }}.zip" Silvertongue_Forever.zip
+          unzip -l Silvertongue_Forever.zip | head -5
 
       - name: Publish
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            Silvertongue-${{ steps.version.outputs.tag }}.zip
-            Silvertongue.zip
+            Silvertongue_Forever-${{ steps.version.outputs.tag }}.zip
+            Silvertongue_Forever.zip
           prerelease: ${{ steps.version.outputs.prerelease }}
           generate_release_notes: true
           body: |
-            **Install:** download the zip, and drop the `Silvertongue` folder into
+            **Install:** download the zip, and drop the `Silvertongue_Forever`
+            folder into
 
             ```
-            World of Warcraft/_anniversary_/Interface/AddOns/
+            World of Warcraft/_classic_beta_/Interface/AddOns/
             ```
 
-            Restart the client. Burning Crusade Classic, Interface 20506.
+            Restart the client. WoW 1.60, Interface 16001.
 
       # CurseForge, and only for a finished release. The packager would publish
       # an rc as a final version, which is the one thing an rc is not.
       #
-      # It reads where to upload from X-Curse-Project-ID in the TOC, and the
-      # game version from the Interface line -- it worked out "bcc" on its own
-      # when this was tried by hand.
+      # It reads where to upload from X-Curse-Project-ID in the TOC. This addon
+      # has no CurseForge project yet, so the TOC carries no ID and this step
+      # has nothing to upload to: put the ID back in the TOC when there is one.
       - name: Publish to CurseForge
         if: ${{ startsWith(github.ref_name, 'v') && env.CF_API_TOKEN != '' }}
         uses: BigWigsMods/packager@v2

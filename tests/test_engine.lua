@@ -1,5 +1,5 @@
 -- Standalone harness: loads Settings + RP/* with stubs and hammers the engine.
-local DIR = "../Silvertongue/"
+local DIR = "../Silvertongue_Forever/"
 local ns = {}
 
 -- Minimal WoW API stubs the RP layer touches.
@@ -26,7 +26,7 @@ UnitFactionGroup = function() return playerFaction end
 
 local function load(file)
     local chunk = assert(loadfile(DIR .. file))
-    return chunk("Silvertongue", ns)
+    return chunk("Silvertongue_Forever", ns)
 end
 
 load("Settings.lua")

@@ -1,12 +1,11 @@
-## Interface: 20506
-## Title: Silvertongue
+## Interface: 16001
+## Title: Silvertongue Forever
 ## Notes: Roleplay phrases for whoever you are playing, on the frames you already watch.
 ## Author: fede
 ## Version: 0.1
 ## SavedVariables: SilvertongueDB
 ## IconTexture: Interface\Icons\Spell_Nature_GroundingTotem
 ## X-Category: Roleplay
-## X-Curse-Project-ID: 1693296
 
 Libs\LibStub\LibStub.lua
 Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua

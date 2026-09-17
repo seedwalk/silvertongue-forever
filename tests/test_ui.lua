@@ -1,6 +1,6 @@
 -- Mocks just enough of the WoW UI so the whole addon can be loaded and driven.
 -- It will not prove the layout looks right; it does prove no code path nils out.
-local DIR = "../Silvertongue/"
+local DIR = "../Silvertongue_Forever/"
 local ns = {}
 
 local sent = {}          -- everything that reached "chat"
@@ -374,7 +374,7 @@ libs["AceDB-3.0"] = { New = function(_, _, defaults) return { profile = deepcopy
 libs["LibDataBroker-1.1"] = { NewDataObject = function(_, _, obj) return obj end }
 libs["LibDBIcon-1.0"] = { Register = function() end, Hide = function() end, Show = function() end }
 
-local function load(file) return assert(loadfile(DIR .. file))("Silvertongue", ns) end
+local function load(file) return assert(loadfile(DIR .. file))("Silvertongue_Forever", ns) end
 load("Settings.lua")
 load("Log.lua")
 for _, f in ipairs({"Engine","General","Party","Horde","Shaman","Rogue","Warrior","Paladin",

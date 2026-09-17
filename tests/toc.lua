@@ -5,8 +5,8 @@
 -- addon comes up missing a feature and nothing says why. This is cheap
 -- insurance against that.
 
-local ADDON_DIR = "../Silvertongue/"
-local TOC       = ADDON_DIR .. "Silvertongue.toc"
+local ADDON_DIR = "../Silvertongue_Forever/"
+local TOC       = ADDON_DIR .. "Silvertongue_Forever.toc"
 
 local errors = 0
 local function fail(fmt, ...)
