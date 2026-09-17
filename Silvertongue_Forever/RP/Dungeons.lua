@@ -2,6 +2,10 @@
 --
 -- Level ranges are the usual ones people quote, not exact bracket data: they
 -- only decide which handful gets suggested first, and you pick from there.
+--
+-- The list stops at 60 because the world does. Outland is not in this game, and
+-- a level 60 asking for Hellfire Ramparts finds nobody, so those fifteen were
+-- taken out rather than left to score well against a high level.
 
 local ADDON, ns = ...
 
@@ -25,21 +29,6 @@ ns.DUNGEONS = {
     { name = "Dire Maul",             min = 55, max = 60 },
     { name = "Stratholme",            min = 58, max = 60 },
     { name = "Scholomance",           min = 58, max = 60 },
-    { name = "Hellfire Ramparts",     min = 58, max = 64 },
-    { name = "The Blood Furnace",     min = 59, max = 65 },
-    { name = "The Slave Pens",        min = 60, max = 66 },
-    { name = "The Underbog",          min = 61, max = 67 },
-    { name = "Mana-Tombs",            min = 62, max = 68 },
-    { name = "Auchenai Crypts",       min = 63, max = 69 },
-    { name = "Sethekk Halls",         min = 64, max = 70 },
-    { name = "The Escape from Durnholde", min = 64, max = 70 },
-    { name = "The Steamvault",        min = 65, max = 70 },
-    { name = "Shadow Labyrinth",      min = 65, max = 70 },
-    { name = "The Shattered Halls",   min = 67, max = 70 },
-    { name = "The Arcatraz",          min = 67, max = 70 },
-    { name = "The Botanica",          min = 67, max = 70 },
-    { name = "The Mechanar",          min = 67, max = 70 },
-    { name = "Magisters' Terrace",    min = 68, max = 70 },
 }
 
 -- The handful worth offering first: whatever brackets your level, closest
@@ -77,7 +66,19 @@ end
 -- is nothing to guess and nothing to choose: if you are listed for Scarlet
 -- Library, advertising Razorfen Kraul because it happens to suit your level is
 -- simply wrong.
+--
+-- Switched off on this client, and deliberately: nothing here has been seen
+-- working against a 1.60 group finder. C_LFGList exists, but this is the retail
+-- engine, so its activity IDs are retail's -- asking it what you are listed for
+-- can answer with the name of an instance from an expansion that does not
+-- exist here, and that name would then outrank every other source in
+-- CurrentDungeon below. A wrong answer with high priority is worse than none.
+--
+-- The body is kept rather than deleted. When the finder has actually been
+-- looked at in game, drop the early return and it works again.
 function ns.ListedDungeon()
+    do return nil end
+
     if not C_LFGList or not C_LFGList.GetActiveEntryInfo then return nil end
     local entry = C_LFGList.GetActiveEntryInfo()
     if not entry or not entry.activityIDs then return nil end

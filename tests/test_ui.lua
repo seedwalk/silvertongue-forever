@@ -380,7 +380,7 @@ load("Log.lua")
 for _, f in ipairs({"Engine","General","Party","Horde","Shaman","Rogue","Warrior","Paladin",
                     "Hunter","Priest","Mage","Warlock","Druid","Attitude","Classes","Races",
                     "Target","Self","Alliance","Dungeons","Group","Whisper","Emotes"}) do load("RP/"..f..".lua") end
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","LFGBrowse","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 load("Core.lua")
 
 local addon = ns.addon
@@ -759,7 +759,7 @@ ns.Engine:ForgetPlayer()
 ns.Window.frame = nil
 ns.TargetUI.headers = nil
 ns.PartyUI.headers = nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","LFGBrowse","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 
 check(labelFor("CLASS") == "Rogue", "rogue got class tab labelled %s", tostring(labelFor("CLASS")))
@@ -793,7 +793,7 @@ ns.Engine:ForgetPlayer()
 ns.Window.frame = nil
 ns.TargetUI.headers = nil
 ns.PartyUI.headers = nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","LFGBrowse","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 check(labelFor("CLASS") == nil, "a class with no phrases was given a tab")
 addon.__cmd("shaman")   -- must not land on a tab that does not exist
@@ -810,7 +810,7 @@ ns.Engine:ForgetPlayer()
 ns.Window.frame = nil
 ns.TargetUI.headers = nil
 ns.PartyUI.headers = nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","LFGBrowse","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 
 local xml = io.open(DIR .. "Bindings.xml"):read("*a")
 local declared = {}
@@ -855,7 +855,7 @@ _G.__player = { name = "Silvertongue", className = "Shaman", classToken = "SHAMA
                 raceName = "Orc", raceToken = "Orc", faction = "Horde" }
 ns.Engine:ForgetPlayer()
 ns.Window.frame, ns.TargetUI.headers, ns.PartyUI.headers = nil, nil, nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","LFGBrowse","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 check(labelOf("FACTION") == "Horde", "a Horde character got the %s tab", tostring(labelOf("FACTION")))
 ns.Tabs:Select("FACTION")
@@ -866,7 +866,7 @@ _G.__player = { name = "Alaric", className = "Rogue", classToken = "ROGUE",
                 raceName = "Human", raceToken = "Human", faction = "Alliance" }
 ns.Engine:ForgetPlayer()
 ns.Window.frame, ns.TargetUI.headers, ns.PartyUI.headers = nil, nil, nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","LFGBrowse","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 check(labelOf("FACTION") == "Alliance", "an Alliance character got the %s tab", tostring(labelOf("FACTION")))
 ns.Tabs:Select("FACTION")
@@ -880,7 +880,7 @@ _G.__player = { name = "Silvertongue", className = "Shaman", classToken = "SHAMA
                 raceName = "Orc", raceToken = "Orc", faction = "Horde" }
 ns.Engine:ForgetPlayer()
 ns.Window.frame, ns.TargetUI.headers, ns.PartyUI.headers = nil, nil, nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","LFGBrowse","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 addon.db.profile.custom = {}
 
@@ -1549,210 +1549,6 @@ lfgChannelId = 4
 ns.PrepareLookingForGroup()
 check(#joined == 1, "it joined again when already in the channel")
 
--- 20. The group browser. Reading a listing, and speaking to whoever posted it.
-listings[7] = {
-    leaderName = "Chudlightly",
-    numMembers = 1,
-    activityIDs = { 42 },
-    comment = "friendly run",
-    player = { level = 34, className = "Hunter", classFilename = "HUNTER" },
-    counts = { TANK_REMAINING = 1, HEALER_REMAINING = 0, DAMAGER_REMAINING = 2 },
-}
-
-local read = ns.LFGBrowse:ReadResult(7)
-check(read ~= nil, "a listing could not be read")
-check(read.leaderName == "Chudlightly", "the leader is %s", tostring(read.leaderName))
-check(read.activity == "Scarlet Monastery", "the activity is %s", tostring(read.activity))
-check(read.level == 34, "the level is %s", tostring(read.level))
--- What they are missing comes from the game, not from a guess about classes.
-check(read.missing:find("tank"), "it did not read what they are short of: %s", tostring(read.missing))
-check(read.missing:find("2 dps"), "it did not read the open dps places: %s", tostring(read.missing))
-check(not read.missing:find("healer"), "it invented a missing healer: %s", read.missing)
-
--- Nothing to read is not an error.
-check(ns.LFGBrowse:ReadResult(999) == nil, "an absent listing returned something")
-check(ns.LFGBrowse:BuildContext(999) == nil, "an absent listing built a context")
-
-local listing = ns.LFGBrowse:BuildContext(7)
-check(listing.title == "Chudlightly", "the menu is titled %s", tostring(listing.title))
-check(listing.subtitle:find("Scarlet Monastery"), "the menu does not name the dungeon")
-check(listing.subtitle:find("tank"), "the menu does not say what they need")
-check(listing.recipient == "Chudlightly", "the whisper would go to %s", tostring(listing.recipient))
-check(listing.channels[1].key == "WHISPER", "a listing does not whisper")
-
--- The advert names their dungeon, taken from the listing rather than typed.
-ns.Engine:Request("LFG", "OFFER", listing.ctx)
-local offer = ns.Engine:GetCurrent()
-check(offer:find("Scarlet Monastery", 1, true), "the offer does not name their dungeon: %s", offer)
-check(not offer:find("{"), "the offer left a placeholder: %s", offer)
-
--- A whisper from a listing does not depend on what you have targeted.
-target = nil
-local beforeWhisper = #sent
-ns.SendPhrase(offer, "WHISPER", listing.recipient)
-check(#sent == beforeWhisper + 1, "the whisper never went out")
-check(sent[#sent].to == "Chudlightly", "it whispered %s", tostring(sent[#sent].to))
-
--- The offers match what the listing is short of, and what you could fill.
--- Listing 7 needs a tank and 2 dps; the character here is a shaman, who can
--- heal and fight but not tank.
-local listingLabels = {}
-for _, entry in ipairs(listing.intents) do
-    if entry[2] then listingLabels[entry[2]] = true end
-end
-check(listingLabels["OFFER"], "there is no way to simply offer to join")
-check(listingLabels["OFFER_DPS"], "a shaman was not offered the open damage place")
-check(not listingLabels["OFFER_TANK"], "a shaman was offered to tank")
-check(not listingLabels["OFFER_HEALER"], "it offered a healer place that is not open")
-check(not listingLabels["ASK"], "it still offers to ask what they already published")
-
--- Blizzard's own rule: only a lone player can be invited.
-acted = {}
-check(listing.actions ~= nil, "a lone player could not be invited")
-listing.actions[1].run("Chudlightly")
-check(acted[1] and acted[1][2] == "Chudlightly", "the invite went nowhere")
-
-listings[8] = {
-    leaderName = "Qvictor", numMembers = 3, activityIDs = { 42 },
-    player = { level = 38, className = "Mage", classFilename = "MAGE" },
-    counts = { TANK_REMAINING = 0, HEALER_REMAINING = 1, DAMAGER_REMAINING = 0 },
-}
-check(ns.LFGBrowse:BuildContext(8).actions == nil,
-      "a group of three was offered an invite, which the game refuses")
-
--- Your own listing recruits, and recruits from what the game says it holds:
--- two dps in, still short a tank and a healer.
-listings[9] = {
-    leaderName = "Bellaco", numMembers = 2, hasSelf = true, activityIDs = { 42 },
-    player = { level = 36, className = "Rogue", classFilename = "ROGUE" },
-    counts = { TANK = 0, HEALER = 0, DAMAGER = 2,
-               TANK_REMAINING = 1, HEALER_REMAINING = 1, DAMAGER_REMAINING = 1 },
-}
-local own = ns.LFGBrowse:BuildContext(9)
-check(own ~= nil, "your own listing could not be read")
-local ownLabels = {}
-for _, entry in ipairs(own.intents) do
-    if entry ~= ns.SEP and entry[2] then ownLabels[entry[2]] = true end
-end
-check(not ownLabels["OFFER"], "your own listing offered to join itself")
-check(not ownLabels["OFFER_TANK"], "your own listing offered itself a tank")
-check(ownLabels["NEED_MORE"], "your own listing cannot say it is recruiting")
-check(not ownLabels["FULL"], "the closing line is still offered as a row")
-check(own.actions == nil, "your own listing offered to invite you")
-check(own.ctx.dungeon == "Scarlet Monastery", "your own listing lost its dungeon")
-
--- It says what it holds and what it is short of, both from the game.
-check(own.ctx.have == "2 dps", "the listing says it holds %s", tostring(own.ctx.have))
-check(own.ctx.missing == "a tank, a healer and 1 dps",
-      "the listing says it needs %s", tostring(own.ctx.missing))
-ns.Engine:Request("LFG", "NEED_MORE", own.ctx)
-local advert = ns.Engine:GetCurrent()
-check(advert:find("2 dps", 1, true), "the advert does not say what it holds: %s", advert)
-check(advert:find("tank", 1, true), "the advert does not say what it needs: %s", advert)
-check(advert:find("^LFM "), "the advert does not read as looking for more: %s", advert)
-
--- And it never asks for a role it already filled.
-listings[10] = {
-    leaderName = "Bellaco", numMembers = 3, hasSelf = true, activityIDs = { 42 },
-    player = { level = 36, className = "Rogue", classFilename = "ROGUE" },
-    counts = { TANK = 0, HEALER = 1, DAMAGER = 2,
-               TANK_REMAINING = 1, HEALER_REMAINING = 0, DAMAGER_REMAINING = 1 },
-}
-local withHealer = ns.LFGBrowse:BuildContext(10)
-local healerLabels = {}
-for _, entry in ipairs(withHealer.intents) do
-    if entry ~= ns.SEP and entry[2] then healerLabels[entry[2]] = true end
-end
-check(healerLabels["NEED_TANK"], "a listing short a tank cannot ask for one")
-check(not healerLabels["NEED_HEALER"], "it asked for a healer it already has")
-check(withHealer.ctx.have == "a healer and 2 dps",
-      "it holds %s", tostring(withHealer.ctx.have))
-
-do
-    -- Your own listing, on your own. Having a listing is not having a group: the
-    -- row used to offer to recruit for a party of one, when what you actually
-    -- want there is to advertise yourself.
-    listings[9] = { leaderName = "Silvertongue", hasSelf = true, numMembers = 1,
-                    activityIDs = { 1 },
-                    counts = { TANK = 0, HEALER = 0, DAMAGER = 1,
-                               TANK_REMAINING = 1, HEALER_REMAINING = 1,
-                               DAMAGER_REMAINING = 2 } }
-    local solo = ns.LFGBrowse:BuildContext(9)
-    local offered = {}
-    for _, entry in ipairs(solo.intents) do
-        if entry ~= ns.SEP then offered[entry[2]] = true end
-    end
-    -- Both, because both are true: the listing is the group you are forming,
-    -- and while you are the only one in it you are also somebody offering
-    -- himself. An earlier version picked one and took the recruiting away.
-    check(offered.SOLO ~= nil, "your own listing did not offer to advertise you")
-    -- Alone it recruits with the solo lines, which ask for the role without
-    -- reciting a roster of one person.
-    check(offered.NEED_MORE_SOLO ~= nil and offered.NEED_TANK_SOLO ~= nil,
-          "your own listing stopped offering to recruit")
-    check(offered.NEED_TANK == nil,
-          "on your own it asked for a tank while listing what 'we' have")
-
-    -- Alone, the advert about you leads.
-    local firstSolo, firstNeed
-    for i, entry in ipairs(solo.intents) do
-        if entry ~= ns.SEP then
-            if not firstSolo and entry[2]:find("^SOLO") then firstSolo = i end
-            if not firstNeed and entry[2]:find("^NEED") then firstNeed = i end
-        end
-    end
-    check(firstSolo and firstNeed and firstSolo < firstNeed,
-          "on your own, recruiting came before offering yourself")
-
-    -- A shaman can offer to heal or to hit things, and not to tank. The role is
-    -- the word a group leader actually reads for.
-    check(offered.SOLO_HEALER ~= nil, "a shaman could not offer to heal")
-    check(offered.SOLO_DPS ~= nil, "nobody could offer damage")
-    check(offered.SOLO_TANK == nil, "a shaman was allowed to offer to tank")
-
-    -- And the advert says the role out loud.
-    local board9 = ns.Board:New("Listing")
-    board9:Open(nil, solo)
-    board9:Pick({ "LFG", "SOLO_HEALER", "Looking, as a healer" }, nil)
-    local advert = ns.Display.edit:GetText()
-    check(advert:lower():find("heal", 1, true) ~= nil,
-          "the healer advert never says so: %s", advert)
-    check(advert:find("^LFG ") ~= nil, "the advert does not open with LFG: %s", advert)
-    check(advert:find("{") == nil, "the advert left a placeholder: %s", advert)
-
-    -- And the line itself never says "we" about one person.
-    local board9b = ns.Board:New("Listing")
-    board9b:Open(nil, solo)
-    board9b:Pick({ "LFG", "NEED_TANK_SOLO", "Ask for a tank" }, nil)
-    local ask = ns.Display.edit:GetText()
-    check(ask:lower():find("tank", 1, true) ~= nil, "the tank ask never says tank: %s", ask)
-    check(ask:lower():find("we have", 1, true) == nil,
-          "on your own it still recited what 'we' have: %s", ask)
-    check(ask:find("{") == nil, "the ask left a placeholder: %s", ask)
-
-    -- Once somebody joins, it is a group, and then recruiting is the point.
-    listings[9].numMembers = 2
-    local joined = ns.LFGBrowse:BuildContext(9)
-    local now2 = {}
-    for _, entry in ipairs(joined.intents) do
-        if entry ~= ns.SEP then now2[entry[2]] = true end
-    end
-    check(now2.NEED_MORE ~= nil, "a listing with two in it stopped recruiting")
-    check(now2.NEED_MORE_SOLO == nil, "two people still used the on-your-own lines")
-    check(now2.SOLO ~= nil, "a group of two could no longer say it is looking")
-    -- With somebody in it, recruiting leads instead.
-    local leadSolo, leadNeed
-    for i, entry in ipairs(joined.intents) do
-        if entry ~= ns.SEP then
-            if not leadSolo and entry[2]:find("^SOLO") then leadSolo = i end
-            if not leadNeed and entry[2]:find("^NEED") then leadNeed = i end
-        end
-    end
-    check(leadSolo and leadNeed and leadNeed < leadSolo,
-          "with two in the group, offering yourself still came first")
-    listings[9].numMembers = 1
-end
-
 do
     -- Advertising when you are not in the channel yet joins it first, the way
     -- the game's own /join does -- and then makes a chat frame carry it, or you
@@ -1793,14 +1589,6 @@ do
     check(#carried == 1, "it added the channel %d times", #carried)
 end
 
--- The menu rereads when a line is picked, so changing the dungeon filter with
--- it open names the new one rather than the one it opened on.
-check(type(own.rebuild) == "function", "your own listing never rereads itself")
-check(type(listing.rebuild) == "function", "someone else's listing never rereads itself")
-check(own.rebuild() ~= nil, "rereading your own listing returned nothing")
-listings[9] = nil
-check(own.rebuild() == nil, "a listing that went away still reread as present")
-
 -- A control with no frame to hang off must still land somewhere on screen.
 -- Built without an anchor it is simply invisible, which is what happened when
 -- the party frames were not named what the code expected.
@@ -1825,77 +1613,41 @@ for _, control in ipairs(ns.Anchors.fanControls) do
           "the portrait still carries the group row")
 end
 
--- The bubble goes on listing rows and on nothing else. The scroll box hands out
--- other frames too, and hanging one on every frame it offers is how they ended
--- up scattered over the window in places that are not rows.
-do
-    local attachTo = nil
-    _G.LFGBrowseFrame = _G.LFGBrowseFrame or newMock("Frame", "LFGBrowseFrame")
-    _G.LFGBrowseFrame.ScrollBox = newMock("Frame")
-    ScrollUtil.AddAcquiredFrameCallback = function(_, fn) attachTo = fn end
-    ScrollUtil.AddReleasedFrameCallback = function() end
-    ns.LFGBrowse.hooked = false
-    ns.LFGBrowse:Hook()
-    check(attachTo ~= nil, "the browser hook was never installed")
-
-    local realRow = newMock("Button")
-    realRow.Name = newMock("FontString")
-    realRow.Level = newMock("FontString")
-    realRow.ActivityName = newMock("FontString")
-    attachTo(nil, realRow)
-    check(realRow.silvertongue ~= nil, "a listing row got no bubble")
-
-    -- Bare tables, because the mock synthesises any PascalCase name it is asked
-    -- for -- which would hand back a Name and a Level for anything at all and
-    -- make this check pass while testing nothing.
-    local notARow = { GetFrameLevel = function() return 1 end }
-    attachTo(nil, notARow)
-    check(notARow.silvertongue == nil, "something that is not a row got a bubble")
-
-    local halfRow = { GetFrameLevel = function() return 1 end, Name = newMock("FontString") }
-    attachTo(nil, halfRow)
-    check(halfRow.silvertongue == nil, "a frame with only a name got a bubble")
-end
-
--- The advert names what you are listed for, not what suits your level. The
--- game publishes your own entry, so there is nothing to guess.
+-- The group finder is not consulted on this client, so what you picked is what
+-- the advert names -- even when the game would have had an answer of its own.
+-- ListedDungeon is switched off on purpose; this is that decision, written down
+-- where it will fail if somebody quietly turns it back on.
 do
     C_LFGList.GetActiveEntryInfo = function()
         return { activityIDs = { 0, 7 } }
     end
-    check(ns.ListedDungeon() == "Scarlet Monastery",
-          "it did not read your own listing: %s", tostring(ns.ListedDungeon()))
-    addon.db.profile.lfgDungeon = "Razorfen Kraul"
-    check(ns.CurrentDungeon() == "Scarlet Monastery",
-          "a stale setting beat what you are actually listed for: %s",
-          tostring(ns.CurrentDungeon()))
+    check(ns.ListedDungeon() == nil,
+          "the group finder was consulted after all: %s", tostring(ns.ListedDungeon()))
 
-    -- And with a listing there is no dungeon picker: the choice is made, and
-    -- offering it again is an invitation to contradict yourself.
-    local listed = ns.Contexts:Group()
-    for _, entry in ipairs(listed.intents) do
-        check(entry == ns.SEP or entry.setDungeon == nil,
-              "it offered to pick a dungeon while you are listed for one")
+    addon.db.profile.lfgDungeon = "Razorfen Kraul"
+    check(ns.CurrentDungeon() == "Razorfen Kraul",
+          "your own pick did not decide the advert: %s", tostring(ns.CurrentDungeon()))
+
+    -- And the picker has to stay: with no listing to read, choosing by hand is
+    -- the only way the advert ever gets a name instead of "anything".
+    local offered = false
+    for _, entry in ipairs(ns.Contexts:Group().intents) do
+        if entry ~= ns.SEP and entry.setDungeon ~= nil then offered = true end
     end
+    check(offered, "there was no way left to pick a dungeon")
 
     C_LFGList.GetActiveEntryInfo = function() return nil end
-    check(ns.CurrentDungeon() == "Razorfen Kraul",
-          "without a listing the setting should decide: %s", tostring(ns.CurrentDungeon()))
     addon.db.profile.lfgDungeon = nil
 end
 
--- A row that cannot be read says so rather than doing nothing.
-ns.LFGBrowse:Explain(nil)
-ns.LFGBrowse:Explain(999)
-
--- Hooking a client that has no such browser must do nothing rather than error.
-local realScrollUtil = ScrollUtil
-ScrollUtil = nil
-ns.LFGBrowse.hooked = false
-ns.LFGBrowse:Watch()
-check(not ns.LFGBrowse.hooked, "it claimed to hook a browser that is not there")
-ScrollUtil = realScrollUtil
-
+-- Outland is not in this game. A level 60 must never be offered an instance
+-- that does not exist, however well it scores against the level.
+do
+    for _, dungeon in ipairs(ns.NearbyDungeons(60, 5)) do
+        check(dungeon.max <= 60,
+              "a level 60 was offered %s, which is not in this game", dungeon.name)
+    end
+end
 
 -- ---------------------------------------------------------------------------
 -- The whisper window: a person who is not a frame.

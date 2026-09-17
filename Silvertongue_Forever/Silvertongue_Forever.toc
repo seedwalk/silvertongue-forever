@@ -54,7 +54,6 @@ UI\Board.lua
 UI\Display.lua
 UI\Contexts.lua
 UI\Anchors.lua
-UI\LFGBrowse.lua
 UI\Whisper.lua
 UI\ChatLinks.lua
 
