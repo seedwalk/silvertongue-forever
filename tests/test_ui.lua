@@ -189,17 +189,6 @@ local assignedRoles = {}
 UnitGroupRolesAssigned = function(unit) return assignedRoles[unit] or "NONE" end
 UnitIsGroupAssistant = function() return false end
 
--- The group browser, as this client reports it.
-local listings = {}
-C_LFGList = {
-    HasSearchResultInfo = function(id) return listings[id] ~= nil end,
-    GetSearchResultInfo = function(id) return listings[id] end,
-    GetSearchResultPlayerInfo = function(id) return listings[id] and listings[id].player end,
-    GetSearchResultMemberCounts = function(id) return listings[id] and listings[id].counts end,
-    GetActivityInfoTable = function(activityID)
-        return { fullName = "Scarlet Monastery", shortName = "SM" }
-    end,
-}
 ScrollUtil = {
     AddAcquiredFrameCallback = function() end,
     AddReleasedFrameCallback = function() end,
@@ -379,7 +368,7 @@ load("Settings.lua")
 load("Log.lua")
 for _, f in ipairs({"Engine","General","Party","Horde","Shaman","Rogue","Warrior","Paladin",
                     "Hunter","Priest","Mage","Warlock","Druid","Attitude","Classes","Races",
-                    "Target","Self","Alliance","Dungeons","Group","Whisper","Emotes"}) do load("RP/"..f..".lua") end
+                    "Target","Self","Alliance","Whisper","Emotes"}) do load("RP/"..f..".lua") end
 for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 load("Core.lua")
 
@@ -1450,145 +1439,6 @@ check(#sent == beforeMenus, "the order editor sent something to chat")
 addon.db.profile.menus = {}
 ns.Config:Select("GENERAL", "THANKS")
 
--- 19. Looking for a group.
-group = {}
-local soloContext = ns.Contexts:Group()
-local soloLabels = {}
-for _, entry in ipairs(soloContext.intents) do
-    if entry ~= ns.SEP and entry[2] then soloLabels[entry[2]] = true end
-end
-check(soloLabels["SOLO"], "alone, there is no way to say you are looking")
-check(not soloLabels["NEED_TANK"], "alone, it offered to recruit for a group you do not have")
-check(soloContext.channels[1].key == "LFG", "the group context does not lead with the LFG channel")
-local groupChannels = {}
-for _, channel in ipairs(soloContext.channels) do groupChannels[channel.key] = true end
-check(groupChannels["GUILD"], "a guilded character cannot ask their guild")
-
--- The dungeon the advert names is picked from the menu itself.
-local offered = {}
-for _, entry in ipairs(soloContext.intents) do
-    if entry ~= ns.SEP and entry.setDungeon then offered[entry.setDungeon] = true end
-end
-local anyOffered = false
-for _ in pairs(offered) do anyOffered = true end
-check(anyOffered, "the menu offers no dungeon to name")
-
-ns.SetDungeon("Uldaman")
-check(ns.CurrentDungeon() == "Uldaman", "picking a dungeon did not stick")
-ns.Engine:Request("LFG", "SOLO", ns.Contexts:Group().ctx)
-check(ns.Engine:GetCurrent():find("Uldaman", 1, true),
-      "the advert does not name the chosen dungeon: %s", ns.Engine:GetCurrent())
-ns.SetDungeon(nil)
-
--- In a group, it recruits instead, and knows how many seats are open.
-group = {
-    { name = "Gromkar", className = "Warrior", classToken = "WARRIOR", raceName = "Orc", raceToken = "Orc" },
-    { name = "Altheon", className = "Priest",  classToken = "PRIEST",  raceName = "Troll", raceToken = "Troll" },
-}
-local groupContext = ns.Contexts:Group()
-local groupLabels = {}
-for _, entry in ipairs(groupContext.intents) do
-    if entry ~= ns.SEP and entry[2] then groupLabels[entry[2]] = true end
-end
-check(groupLabels["NEED_TANK"] and groupLabels["NEED_HEALER"], "a group cannot ask for roles")
-check(not groupLabels["SOLO"], "a group was offered the line for being alone")
-check(groupContext.subtitle == "3 of 5", "the group is described as %s", groupContext.subtitle)
-
--- With roles assigned, the recruiting line talks about roles rather than about
--- classes, because that is what anyone reading it cares about.
-assignedRoles = { player = "DAMAGER", party1 = "TANK", party2 = "HEALER" }
-local byRole = ns.Contexts:Group()
-check(byRole.ctx.have == "a tank, a healer and 1 dps",
-      "with roles assigned it says it holds %s", tostring(byRole.ctx.have))
-check(byRole.ctx.missing == "2 dps",
-      "with roles assigned it says it needs %s", tostring(byRole.ctx.missing))
-assignedRoles = {}
-
--- The line names what the group actually holds.
-ns.Engine:Request("LFG", "NEED_MORE", groupContext.ctx)
-local recruiting = ns.Engine:GetCurrent()
-check(recruiting:find("warrior") or recruiting:find("priest") or recruiting:find("2"),
-      "the recruiting line says nothing about the group: %s", recruiting)
-check(not recruiting:find("{"), "the recruiting line left a placeholder: %s", recruiting)
-
--- It goes out on the channel, and only when that channel is joined.
-local beforeLFG = #sent
-ns.SendPhrase("Testing the channel.", "LFG")
-check(#sent == beforeLFG + 1, "the LFG line did not go out")
-check(sent[#sent].channel == "CHANNEL", "it went out on %s", sent[#sent].channel)
-
--- Not being in the channel yet is not a refusal: asking for a group is asking
--- to be where groups are found, so it joins. What it must NOT do is then speak
--- from a timer once the join answers: a public channel refuses a line with no
--- click behind it, and by then the click is over. That is the error that
--- survived three fixes aimed at the wrong thing.
-lfgChannelId = 0
-for i = #joined, 1, -1 do table.remove(joined, i) end
-local beforeUnjoined = #sent
-local used = ns.SendPhrase("Let me in.", "LFG")
-check(joined[1] and joined[1].name == "LookingForGroup", "it did not join the channel")
-check(joined[1].how == "permanent", "it joined with the call the client no longer uses")
-check(used == nil, "it claimed to have spoken while joining")
-check(#sent == beforeUnjoined, "it spoke from outside a click: %d lines", #sent - beforeUnjoined)
-
--- And the press after it works, because by then there is a channel.
-lfgChannelId = 4
-local second = ns.SendPhrase("Let me in.", "LFG")
-check(second == "LFG" and #sent == beforeUnjoined + 1,
-      "the second press did not send")
-
-group = {}
-
--- Opening something that advertises is itself a click, so the channel is joined
--- then and the second press never comes up in practice.
-lfgChannelId = 0
-for i = #joined, 1, -1 do table.remove(joined, i) end
-ns.PrepareLookingForGroup()
-check(#joined == 1, "opening the advert did not get the channel ready")
-lfgChannelId = 4
-ns.PrepareLookingForGroup()
-check(#joined == 1, "it joined again when already in the channel")
-
-do
-    -- Advertising when you are not in the channel yet joins it first, the way
-    -- the game's own /join does -- and then makes a chat frame carry it, or you
-    -- are in a channel whose messages appear nowhere.
-    for i = #joined, 1, -1 do table.remove(joined, i) end
-    for i = #carried, 1, -1 do table.remove(carried, i) end
-    lfgChannelId = 0
-    local before = #sent
-    ns.SendPhrase("LFG Scarlet Monastery -- orc rogue, 36.", "LFG")
-    check(#joined == 1, "joining happened %d times", #joined)
-    check(joined[1] and joined[1].how == "permanent",
-          "it joined with the older call the client no longer uses: %s",
-          joined[1] and joined[1].how)
-    check(joined[1].name == "LookingForGroup", "it joined %s", tostring(joined[1].name))
-    check(#carried == 1 and carried[1] == "LookingForGroup",
-          "no chat frame was told to carry the channel")
-    -- And it stops there. Speaking once the join comes back would be speaking
-    -- from outside the click, which a public channel refuses.
-    check(#sent == before, "it spoke while joining: %d lines", #sent - before)
-    lfgChannelId = 4
-end
-
-do
-    -- Being in a channel and seeing it are different things, and the gap looks
-    -- exactly like a broken button: the advert goes out and no answer ever
-    -- appears. fede was in LookingForGroup with no window carrying it.
-    for i = #carried, 1, -1 do table.remove(carried, i) end
-    DEFAULT_CHAT_FRAME.channelList = {}
-    lfgChannelId = 4
-    local before = #sent
-    ns.SendPhrase("LFG Scarlet Monastery -- orc rogue, 36.", "LFG")
-    check(#sent == before + 1, "the advert did not go out")
-    check(#carried == 1 and carried[1] == "LookingForGroup",
-          "it advertised in a channel no window was showing")
-
-    -- And it does not keep adding it once something is carrying it.
-    ns.SendPhrase("LFG again.", "LFG")
-    check(#carried == 1, "it added the channel %d times", #carried)
-end
-
 -- A control with no frame to hang off must still land somewhere on screen.
 -- Built without an anchor it is simply invisible, which is what happened when
 -- the party frames were not named what the code expected.
@@ -1613,41 +1463,6 @@ for _, control in ipairs(ns.Anchors.fanControls) do
           "the portrait still carries the group row")
 end
 
--- The group finder is not consulted on this client, so what you picked is what
--- the advert names -- even when the game would have had an answer of its own.
--- ListedDungeon is switched off on purpose; this is that decision, written down
--- where it will fail if somebody quietly turns it back on.
-do
-    C_LFGList.GetActiveEntryInfo = function()
-        return { activityIDs = { 0, 7 } }
-    end
-    check(ns.ListedDungeon() == nil,
-          "the group finder was consulted after all: %s", tostring(ns.ListedDungeon()))
-
-    addon.db.profile.lfgDungeon = "Razorfen Kraul"
-    check(ns.CurrentDungeon() == "Razorfen Kraul",
-          "your own pick did not decide the advert: %s", tostring(ns.CurrentDungeon()))
-
-    -- And the picker has to stay: with no listing to read, choosing by hand is
-    -- the only way the advert ever gets a name instead of "anything".
-    local offered = false
-    for _, entry in ipairs(ns.Contexts:Group().intents) do
-        if entry ~= ns.SEP and entry.setDungeon ~= nil then offered = true end
-    end
-    check(offered, "there was no way left to pick a dungeon")
-
-    C_LFGList.GetActiveEntryInfo = function() return nil end
-    addon.db.profile.lfgDungeon = nil
-end
-
--- Outland is not in this game. A level 60 must never be offered an instance
--- that does not exist, however well it scores against the level.
-do
-    for _, dungeon in ipairs(ns.NearbyDungeons(60, 5)) do
-        check(dungeon.max <= 60,
-              "a level 60 was offered %s, which is not in this game", dungeon.name)
-    end
-end
 
 -- ---------------------------------------------------------------------------
 -- The whisper window: a person who is not a frame.

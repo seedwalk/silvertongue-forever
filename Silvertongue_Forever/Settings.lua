@@ -9,7 +9,6 @@ ns.CHANNELS = {
     { key = "RAID",          label = "Raid" },
     { key = "INSTANCE_CHAT", label = "Instance" },
     { key = "WHISPER",       label = "Whisper" },
-    { key = "LFG",           label = "LookingForGroup" },
     { key = "GUILD",         label = "Guild" },
     { key = "YELL",          label = "Yell" },
     { key = "EMOTE",         label = "Emote" },
@@ -36,7 +35,6 @@ ns.defaults = {
         minimap        = { hide = false, minimapPos = 220 },
         anchorsEnabled = true,
         menus          = {},
-        lfgDungeon     = nil,
         anchors        = {},
         -- Which chat lines get the bubble beside the name. Guild is on because
         -- a guild line is a person you can answer; if it turns into noise it is
@@ -83,28 +81,6 @@ function ns.SendPhrase(text, channel, recipient, emote, emoteTarget)
     if channel == "WHISPER" and recipient then
         SendChatMessage(text, "WHISPER", nil, recipient)
         return "WHISPER"
-    end
-
-    -- Before the fallback below: an advert with nowhere to go must not be
-    -- shouted at whoever happens to be standing next to you instead.
-    if channel == "LFG" then
-        local id = ns.LookingForGroupChannel()
-        if not id then
-            -- Join now and let the next press speak. Sending from a timer once
-            -- the join answers is refused outright: the click is over by then,
-            -- and a public channel will not take a line without one behind it.
-            ns.JoinLookingForGroup()
-            if ns.addon then
-                ns.addon:Print("Joined LookingForGroup. Press it once more and it goes out.")
-            end
-            return nil
-        end
-
-        -- Before speaking, not after: the first thing that happens next is
-        -- somebody answering, and it has to land somewhere you are looking.
-        ns.EnsureChannelVisible("LookingForGroup")
-        SendChatMessage(text, "CHANNEL", nil, id)
-        return "LFG"
     end
 
     -- Resolve: this is what turns a whisper at an Alliance target or a creature
@@ -225,93 +201,10 @@ function ns.IsChannelAvailable(key)
         return IsInInstance() and IsInGroup()
     elseif key == "WHISPER" then
         return ns.CanWhisperTarget()
-    elseif key == "LFG" then
-        return true     -- not joined yet is not a reason to hide it; we join
     elseif key == "GUILD" then
         return IsInGuild and IsInGuild() and true or false
     end
     return true
-end
-
--- The number of the LookingForGroup channel, or nil when it is not joined.
-function ns.LookingForGroupChannel()
-    if not GetChannelName then return nil end
-    local id = GetChannelName("LookingForGroup")
-    if id and id > 0 then return id end
-    return nil
-end
-
--- Is any chat window actually showing this channel?
---
--- Being in a channel and seeing it are different things, and the gap between
--- them looks exactly like a broken addon: the advert goes out, nobody's reply
--- is visible, and the button appears to do nothing.
-function ns.ChannelIsVisible(name)
-    local wanted = tostring(name):lower()
-    for i = 1, (NUM_CHAT_WINDOWS or 10) do
-        local frame = _G["ChatFrame" .. i]
-        for _, carried in ipairs((frame and frame.channelList) or {}) do
-            if tostring(carried):lower() == wanted then return true, i end
-        end
-    end
-    return false
-end
-
--- Puts it in the main window if nothing is carrying it. Advertising somewhere
--- you cannot read is not advertising: the answers come back on that channel.
-function ns.EnsureChannelVisible(name)
-    if ns.ChannelIsVisible(name) then return false end
-    local frame = DEFAULT_CHAT_FRAME
-    if not frame or not frame.AddChannel then return false end
-    frame:AddChannel(name)
-    if ns.addon then
-        ns.addon:Print("Showing " .. name .. " in your main chat window -- "
-            .. "you were in it but no window was carrying it, so the replies had nowhere to land.")
-    end
-    return true
-end
-
--- Joins the channel, and does NOT then speak.
---
--- This is the whole lesson of the day. Sending to a public channel needs a
--- hardware event behind it -- a real click or keypress -- which is how the game
--- keeps spam bots off the channels. Pressing the button is such an event, so
--- speaking straight from the click works and always did. Waiting for the join to
--- come back and speaking from a timer is not: by then the click is over and the
--- client refuses the line, which is the "Interface action failed because of an
--- AddOn" that survived three attempts at fixing the wrong thing.
---
--- So no wait of any length could have worked. Waiting was the bug. The join
--- happens, the channel is made visible, and it says plainly that the next press
--- will send -- one extra click, once, the first time you advertise in a session.
-function ns.JoinLookingForGroup()
-    local NAME = "LookingForGroup"
-
-    -- The main chat window, not "the current" one. The current one can be a
-    -- temporary window, whose lines land somewhere you are not looking.
-    local frame = DEFAULT_CHAT_FRAME
-    local frameID = (frame and frame.GetID and frame:GetID()) or 1
-
-    if JoinPermanentChannel then
-        JoinPermanentChannel(NAME, nil, frameID, 1)
-        if frame and frame.AddChannel then frame:AddChannel(NAME) end
-    elseif JoinChannelByName then
-        JoinChannelByName(NAME)
-    else
-        return false
-    end
-    return true
-end
-
--- Called when you open something that advertises, which is itself a click, so
--- by the time you pick a line the channel is usually already there and the
--- second press never comes up.
-function ns.PrepareLookingForGroup()
-    if ns.LookingForGroupChannel() then
-        ns.EnsureChannelVisible("LookingForGroup")
-        return
-    end
-    ns.JoinLookingForGroup()
 end
 
 -- A unit's name as chat writes it.

@@ -39,8 +39,6 @@ RP\Classes.lua
 RP\Races.lua
 RP\Target.lua
 RP\Self.lua
-RP\Dungeons.lua
-RP\Group.lua
 RP\Whisper.lua
 RP\Emotes.lua
 

@@ -131,12 +131,6 @@ function Board:AcquireRow(index)
     row.label:SetJustifyH("LEFT")
 
     row:SetScript("OnClick", function(self)
-        if self.setDungeon then
-            ns.SetDungeon(self.setDungeon)
-            -- Reopened rather than closed: you picked it to then say something.
-            self.board:Open(self.board.anchorControl, ns.Contexts:Group())
-            return
-        end
         if self.entry then Board.Pick(self.board, self.entry, self) end
         if self.action then
             -- Opening one of our own windows acts on a name we already hold, so
