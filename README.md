@@ -1,4 +1,4 @@
-# Silvertongue
+# Silvertongue Forever
 
 Roleplay phrases for World of Warcraft, on the frames you are already watching.
 
@@ -7,27 +7,30 @@ You know what is happening. Silvertongue knows how to say it.
 Click a target, pick *Praise*, read the line, click *Say*. Three seconds, and
 your character said something in character instead of `nice heals bro`.
 
-**Burning Crusade Classic** (Interface 20506).
+**World of Warcraft 1.60** (Interface 16001) — the client Battle.net installs
+beside the others as `_classic_beta_`. It reports itself as mainline, so this is
+the retail engine running 1.60 content rather than a Classic build.
 
-**[silvertongue on the web](https://seedwalk.github.io/silvertongue/)** — what it
-looks like, and the current download.
+For **Burning Crusade Classic** there is a separate addon, in its own repo:
+this one is a fork of it and the two do not share code.
 
 ---
 
 ## Install
 
 1. Download the latest zip from **[Releases](../../releases)**.
-2. Unzip it. You should have a folder called `Silvertongue`.
+2. Unzip it. You should have a folder called `Silvertongue_Forever`.
 3. Put that folder into your AddOns directory:
 
 ```
-World of Warcraft/_anniversary_/Interface/AddOns/Silvertongue/
+World of Warcraft/_classic_beta_/Interface/AddOns/Silvertongue_Forever/
 ```
 
 4. Restart the game — not `/reload`. New addons are only found at launch.
 
-You should end up with `Interface/AddOns/Silvertongue/Silvertongue.toc`. If you
-have an extra folder in between, the game will not see it.
+You should end up with
+`Interface/AddOns/Silvertongue_Forever/Silvertongue_Forever.toc`. If you have an
+extra folder in between, the game will not see it.
 
 There is nothing to configure. It works on any character the moment it loads.
 
@@ -46,6 +49,26 @@ so they survive.
 
 **Nothing reaches chat until you click to send it.** Every button, key and menu
 in this addon fills a box and stops. You read the line first, every time.
+
+---
+
+## Not here yet
+
+**Looking for a group.** The Burning Crusade version puts a speech bubble on
+your own row in the group browser, and that is where advertising lives there.
+This version has none of it: no bubbles on listing rows, no dungeon picker, no
+LookingForGroup adverts, and nothing that reads or hooks the group finder.
+
+That is deliberate rather than unfinished. The module was written against the
+Classic browser, and the addon it waits for is a retail one, so on this client
+it would likely have attached itself for real instead of quietly doing nothing —
+and none of it has ever been watched working here. Advertising also meant
+joining a public channel on your behalf, which is a thing that happens out in
+the world and not a thing to try blind.
+
+It comes back when somebody has sat in front of the 1.60 group finder and
+looked at what it actually offers. `/silvertongue probe` prints what this client
+has, which is where that will start.
 
 ---
 
@@ -151,103 +174,12 @@ It sits against the row you clicked, and is cut to fit the phrase.
 - **Click anywhere else to dismiss it**, menu and all — the way a right-click
   menu behaves. Speaking closes it too.
 
-### Finding a group
-
-Open the **Looking For Group** window and list yourself. Your own row grows a
-speech bubble, and that is where advertising lives — there was a second bubble
-on the window itself and it was removed, because everything it offered was on
-that row already, with worse information: it guessed the dungeon from your level
-while the row reads it off your listing.
-
-It puts your advert on the **LookingForGroup** channel, in character:
-
-> *"A troll rogue with time on his hands and nothing to kill. Invite me."*
-
-Which is the point. `Rogue 36 LF Scarlet` is a classified ad, and one more of
-those is worth nothing — somebody who reads a line with a character behind it
-remembers who wrote it.
-
-On your own it offers to say you are looking. In a group it switches to
-recruiting, and talks in **roles** when it can:
-
-> *"LFM Scarlet Monastery, need a tank and a healer — we have 2 dps."*
-
-Where that comes from depends on what the game will tell it. On **your own
-listing** it is exact: the game publishes which slots are filled and which are
-open, the same numbers that draw the role squares, so it never asks for a healer
-you already have. In a group without a listing it uses assigned roles if there
-are any, and otherwise falls back to naming the classes — which are always
-true. It never reads a role off a class: a warrior might be fury, and claiming
-you have a tank when you do not is how a group wastes an evening.
-
-**Roles.** On your own the advert can say what you would be doing — *"LFG
-Scarlet Monastery, healing. Troll shaman, 36"* — and only for the roles your
-class could actually take. That is the first thing a group leader reads for.
-Specs are not readable, so this stays something you choose to say rather than
-something inferred about you.
-
-**Which dungeon.** The one your listing names. The game publishes it, so there
-is nothing to guess and nothing to pick: if you are listed for Scarlet Library,
-an advert for Razorfen Kraul because it suits your level is simply wrong. With
-no listing you get a short picker of the dungeons nearest your level.
-
-**The channel.** If you are not in **LookingForGroup** it joins you, because
-pressing "looking for a group" is a clear statement that you want to be where
-groups are found — and it makes sure a chat window is actually carrying the
-channel, since being in one and seeing it are different things. Advertising
-somewhere you cannot read is not advertising: the replies come back there.
-
-Joining and speaking cannot happen in the same press. A public channel will not
-take a line without a real click behind it, and once the join has come back the
-click is over — so the first press joins and says that the next one will send.
-In practice it rarely comes up, because opening the row is itself a click and
-the channel is ready by the time you have picked a line.
-
-The line is never said aloud to whoever is standing next to you instead.
-
-### In the group browser
-
-![A listing row offering the role that listing is short of](docs/img/shot-lfg.jpg)
-
-Open the **Looking For Group** window and every row grows a small speech bubble
-beside the name. It reads the listing — who posted it, their level and class,
-what they are running, and what they are short of — and offers:
-
-```
- Chudlightly
- Scarlet Monastery - needs a tank, 2 dps
- ─────────────────────────────
- Offer to join
- Offer damage          ← because that is the place they have open
- ─────────────────────────────
- Invite them
-```
-
-The offers whisper them in character, with their dungeon already named because
-the listing said so. There is no "ask what they need": the game publishes it, so
-asking would waste their time. Instead you are offered **the roles they are
-actually short of, and that your class could fill** — a shaman is offered the
-open healer and damage places, never the tank one.
-
-`Invite them` only appears when the game would allow it — a lone player, and you
-in a position to invite.
-
-On **your own** listing you get both halves, because both are true: the listing
-is the group you are forming, so asking for what it is short of belongs there —
-and while you are still the only one in it, you are also somebody offering
-himself. Alone, the advert about you leads; once somebody has joined, recruiting
-does.
-
-Nothing here searches on your own behalf: it reads whatever your own refresh
-brought back.
-
 ### Whispers
 
 ![A whisper window: the conversation, what to answer with, and the line it produced](docs/img/shot-whisper.jpg)
 
 A whisper is the one conversation the addon could not reach. The person is not
-your target, not in your group, not in a listing — they are a line of text that
-scrolls away, and once it has scrolled there is nothing left to click.
+your target and not in your group — they are a line of text that scrolls away, and once it has scrolled there is nothing left to click.
 
 So whispers, guild lines and the lines the game writes itself grow the bubble
 beside the name:
@@ -384,7 +316,7 @@ locked out.
 
 ## What you actually get
 
-**Around 1,600 handwritten lines.** No generator, no AI, no templates stitched together.
+**Just over 1,500 handwritten lines.** No generator, no AI, no templates stitched together.
 Somebody wrote all of them.
 
 They adapt to who you are and who you are talking to. An orc shaman praising a
@@ -409,7 +341,7 @@ them. A line that needs a people behind it goes in a race layer.
 
 ## Contributing
 
-The phrases live in `Silvertongue/RP/` as plain Lua tables. Adding lines, a race,
+The phrases live in `Silvertongue_Forever/RP/` as plain Lua tables. Adding lines, a race,
 a class or a faction is data — no other file needs to change.
 
 `LUA=/path/to/lua5.1 tests/run.sh` runs three checks against the source with the
