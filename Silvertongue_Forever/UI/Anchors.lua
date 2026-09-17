@@ -253,6 +253,49 @@ end
 -- Your own portrait: four categories.
 --------------------------------------------------------------------------------
 
+-- Where a unit frame keeps the text of its level, across three generations of
+-- the interface. It was a plain global in 1.x, became a global assembled from
+-- the frame's name in 2.x, and in the current one it is a field on the frame
+-- with no global at all. This client is a mix: the player frame answers to the
+-- old name and the target frame does not, which is not something to guess at
+-- from outside the game.
+--
+-- So nothing is assumed. The candidates are tried in order and the first one
+-- that answers wins, wrapped in pcall because a path through a table that is
+-- not there raises rather than returning nil.
+--
+-- Which one answered is remembered. When a bubble turns up somewhere absurd,
+-- what it anchored to is the only thing worth knowing, and
+-- /silvertongue probe prints it.
+local anchoredTo = {}
+
+local function levelText(key, candidates, fallback, fallbackName)
+    for _, candidate in ipairs(candidates) do
+        local ok, frame = pcall(candidate[2])
+        if ok and frame then
+            anchoredTo[key] = candidate[1]
+            return frame
+        end
+    end
+    anchoredTo[key] = fallbackName
+    return fallback
+end
+
+local PLAYER_LEVEL = {
+    { "PlayerLevelText", function() return _G.PlayerLevelText end },
+    { "PlayerFrame.levelText", function() return PlayerFrame.levelText end },
+    { "PlayerFrame.PlayerFrameContent...LevelText",
+      function() return PlayerFrame.PlayerFrameContent.PlayerFrameContentMain.LevelText end },
+}
+
+local TARGET_LEVEL = {
+    { "TargetFrameTextureFrameLevelText", function() return _G.TargetFrameTextureFrameLevelText end },
+    { "TargetLevelText", function() return _G.TargetLevelText end },
+    { "TargetFrame.TextureFrame.LevelText",
+      function() return TargetFrame.TextureFrame.LevelText end },
+    { "TargetFrame.levelText", function() return TargetFrame.levelText end },
+}
+
 local PLAYER_TABS = { "GENERAL", "FACTION", "CLASS", "ATTITUDE" }
 
 function Anchors:CreatePlayer()
@@ -262,7 +305,8 @@ function Anchors:CreatePlayer()
     -- At rest this is one small bubble tucked under the level badge. It is the
     -- switch: pressing it fans the categories out around itself, pressing it
     -- again folds them away. Nothing else is on screen until you ask for it.
-    local hub = createIcon("PLAYER_HUB", PlayerLevelText or PlayerFrame,
+    local hub = createIcon("PLAYER_HUB",
+        levelText("PLAYER", PLAYER_LEVEL, PlayerFrame, "PlayerFrame -- no level text found"),
         { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = -3, y = -3 },
         function() Anchors:ToggleFan() end)
     tooltip(hub, "Speak as " .. (UnitName("player") or "yourself"),
@@ -344,8 +388,8 @@ function Anchors:CreateTarget()
     self.targetBuilt = true
 
     -- Under the target's level, mirroring where the player's sits.
-    local parent = _G["TargetFrameTextureFrameLevelText"]
-        or _G["TargetLevelText"] or TargetFrame
+    local parent = levelText("TARGET", TARGET_LEVEL, TargetFrame,
+        "TargetFrame -- no level text found")
 
     self.targetControl = createIcon("TARGET", parent,
         { point = "TOPLEFT", relPoint = "BOTTOMLEFT", x = -3, y = -3 },
@@ -522,6 +566,15 @@ function Anchors:DescribeParty()
             .. (frame and (frame:GetName() or "an unnamed frame") or "no frame found, using the screen")
     end
     return lines
+end
+
+-- What the two unit frame bubbles ended up hanging off. A bubble in the wrong
+-- place is always this, and it is invisible from a screenshot.
+function Anchors:DescribeAnchors()
+    return {
+        "  player bubble hangs off: " .. tostring(anchoredTo.PLAYER or "not built yet"),
+        "  target bubble hangs off: " .. tostring(anchoredTo.TARGET or "not built yet"),
+    }
 end
 
 function Anchors:SetEnabled(on)

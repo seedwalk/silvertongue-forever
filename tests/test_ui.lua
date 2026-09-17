@@ -1448,6 +1448,26 @@ for i = 1, 4 do
     check(control.__point ~= nil, "party control %d was built with no anchor", i)
 end
 check(_G.SilvertongueAnchorPARTY_ALL ~= nil, "the group control was never built")
+
+-- Where the two unit frame bubbles hung themselves, and that asking cannot
+-- itself break the addon.
+--
+-- The level text has a different name in every generation of the interface, so
+-- the candidates are tried in order. Two of them walk through a table that may
+-- not be there -- TargetFrame.TextureFrame.LevelText raises rather than
+-- returning nil when TextureFrame is not a table, which on a client where that
+-- is true would kill the addon at load instead of misplacing one bubble.
+--
+-- This mock has PlayerLevelText and nothing at all for the target, which is a
+-- client the code has to survive rather than a client it has to like.
+do
+    local said = ns.Anchors:DescribeAnchors()
+    check(#said == 2, "the anchors did not report themselves")
+    check(said[1]:find("PlayerLevelText", 1, true) ~= nil,
+          "the player bubble did not use the level text it was given: %s", said[1])
+    check(said[2]:find("no level text found", 1, true) ~= nil,
+          "the target bubble claimed a level text this client does not have: %s", said[2])
+end
 check(_G.SilvertongueAnchorPARTY_ALL.__point ~= nil, "the group control has no anchor")
 -- It says what it is. The four member bubbles hang off frames that name the
 -- person for them; this one floats above the block with nothing around it.

@@ -16,6 +16,9 @@ function ns.Probe()
         ns.addon:Print("  control " .. i .. ": "
             .. (control and (control:IsShown() and "shown" or "hidden") or "never built"))
     end
+    ns.addon:Print("--- unit frame anchors ---")
+    for _, line in ipairs(ns.Anchors:DescribeAnchors()) do ns.addon:Print(line) end
+
     local hooked, count = ns.ChatLinks:IsHooked()
     ns.addon:Print("--- chat ---")
     ns.addon:Print("  frames wrapped: " .. tostring(hooked) .. " (" .. count .. ")")
