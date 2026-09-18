@@ -171,6 +171,17 @@ function Silvertongue:OnEnable()
     self:RegisterEvent("PLAYER_REGEN_ENABLED", function()
         ns.Campfire:Check()
     end)
+    -- Things that stand you up, for the campfire's idea of whether you are
+    -- sitting. Only spells with a cast bar: see UI/Campfire.lua for why.
+    self:RegisterEvent("PLAYER_REGEN_DISABLED", function()
+        ns.Campfire:StoodUp()
+    end)
+    self:RegisterEvent("UNIT_SPELLCAST_START", function(_, unit)
+        if unit == "player" then ns.Campfire:StoodUp() end
+    end)
+    self:RegisterEvent("UNIT_SPELLCAST_CHANNEL_START", function(_, unit)
+        if unit == "player" then ns.Campfire:StoodUp() end
+    end)
     -- Whose turn it is to be reachable changes with your selection and your
     -- group, and the window's invite and trade buttons say so.
     -- The conversation is recorded from the events rather than from the chat

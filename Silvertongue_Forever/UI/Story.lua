@@ -6,11 +6,11 @@
 -- offers the one after. The pause is only pacing. The timer never sends
 -- anything; it hands the next part to you.
 --
--- You sit down to start, and getting up ends it. The game has no way to ask
--- whether you are sitting, but the first part goes out with the sit gesture and
--- moving always stands you up, so "started, and has not moved since" is the
--- test. Standing up without moving is the one thing it cannot see; the worst
--- that does is leave the next part on offer to someone standing.
+-- A story is only offered sitting down (UI/Campfire.lua keeps track), and the
+-- first line goes out with the sit gesture anyway, in case that tracking was
+-- wrong. Once begun it is told to the end: getting up does not cut it short.
+-- Leaving early is a choice -- the Leave button swaps the rest of the story for
+-- a parting line, which you read and send like any other, or take back.
 
 local ADDON, ns = ...
 
@@ -18,7 +18,6 @@ local Story = {}
 ns.Story = Story
 
 Story.PAUSE = 4          -- seconds between parts
-local POLL  = 0.2        -- how often to look for movement while telling
 
 local WIDTH    = 380
 local PAD      = 8
@@ -27,9 +26,13 @@ local TEXT_H   = 54
 local BUTTON_H = 20
 
 -- mode: "ready" (a part waits for you), "waiting" (the pause after one went
--- out) or "farewell" (you got up; the parting line waits for you).
+-- out) or "farewell" (you chose to leave; the parting line waits for you).
+-- resume: the mode to go back to if you take the farewell back.
 -- lines: what is actually said, in order -- a hook, then the story's parts.
-local state = { story = nil, lines = nil, index = 0, told = false, mode = nil, farewell = nil, last = nil }
+local state = {
+    story = nil, lines = nil, index = 0, told = false,
+    mode = nil, resume = nil, farewell = nil, last = nil,
+}
 
 local FALLBACK_FAREWELL = "I have to go. I will finish this one another night."
 
@@ -112,21 +115,13 @@ function Story:Create()
     self.primary = button(70, function() Story:Continue() end)
     self.primary:SetPoint("BOTTOMLEFT", PAD, PAD - 2)
 
-    self.other = button(90, function() Story:Other() end)
+    -- One button, three jobs: Other story before you begin, Leave while you
+    -- tell it, Back once you have chosen to leave.
+    self.other = button(90, function() Story:Secondary() end)
     self.other:SetPoint("LEFT", self.primary, "RIGHT", 4, 0)
 
     self.stop = button(60, function() Story:Close() end)
     self.stop:SetPoint("BOTTOMRIGHT", -PAD, PAD - 2)
-
-    -- Getting up ends it. Only watched once a part has gone out: before that
-    -- you have not sat down, so walking over to the fire is not leaving it.
-    local since = 0
-    f:SetScript("OnUpdate", function(_, elapsed)
-        since = since + (elapsed or 0)
-        if since < POLL then return end
-        since = 0
-        Story:Watch()
-    end)
 
     return f
 end
@@ -150,7 +145,7 @@ function Story:Begin(anchor)
     local story = self:Pick(state.last)
     if not story then return end
     state.story, state.lines, state.index, state.told = story, self:Lines(story), 1, false
-    state.mode, state.farewell = "ready", nil
+    state.mode, state.resume, state.farewell = "ready", nil, nil
 
     self:Create()
     self:Place(anchor)
@@ -183,10 +178,17 @@ function Story:Continue()
     local story, nextIndex = state.story, state.index + 1
     C_Timer.After(Story.PAUSE, function()
         -- Pacing only. This hands you the next part; it never sends it.
-        if state.story ~= story or state.mode ~= "waiting" then return end
-        state.index = nextIndex
-        state.mode = "ready"
-        Story:Render()
+        if state.story ~= story then return end
+        if state.mode == "waiting" then
+            state.index = nextIndex
+            state.mode = "ready"
+            Story:Render()
+        elseif state.mode == "farewell" and state.resume == "waiting" then
+            -- The pause ran out while you were thinking of leaving. If you
+            -- take it back, the next part is waiting.
+            state.index = nextIndex
+            state.resume = "ready"
+        end
     end)
 end
 
@@ -199,19 +201,28 @@ function Story:Other()
     self:Render()
 end
 
-function Story:Watch()
-    if not state.told then return end
-    if state.mode ~= "ready" and state.mode ~= "waiting" then return end
-    if IsPlayerMoving and IsPlayerMoving() then self:Interrupt() end
+function Story:Secondary()
+    if state.mode == "farewell" then return self:Back() end
+    if state.told then return self:Leave() end
+    return self:Other()
 end
 
--- You got up. The parting line waits for you like any other part; if you do
--- not send it, nothing is said.
-function Story:Interrupt()
+-- Leaving early, any time after the first line. The parting line waits for you
+-- like any other part; if you do not send it, nothing is said.
+function Story:Leave()
     if not state.told or state.mode == "farewell" then return end
     local pool = ns.Phrases.CAMPFIRE and ns.Phrases.CAMPFIRE.CAMP_LEAVE
     state.farewell = (pool and #pool > 0) and pool[math.random(#pool)] or FALLBACK_FAREWELL
+    state.resume = state.mode
     state.mode = "farewell"
+    self:Render()
+end
+
+-- Changed your mind: back to the story, where you left it.
+function Story:Back()
+    if state.mode ~= "farewell" then return end
+    state.mode = state.resume or "ready"
+    state.resume, state.farewell = nil, nil
     self:Render()
 end
 
@@ -221,11 +232,11 @@ function Story:SayFarewell()
     if used then self:Close() end
 end
 
--- The camp is gone. Mid-story that is getting up; before the first part it is
--- only walking away from a strip you never used.
+-- The camp is gone. A story you have begun is still yours to finish; one you
+-- never started goes with the camp.
 function Story:LeftCamp()
     if not self:IsShown() then return end
-    if state.told then self:Interrupt() else self:Close() end
+    if not state.told then self:Close() end
 end
 
 function Story:Render()
@@ -238,7 +249,8 @@ function Story:Render()
         self.text:SetTextColor(1, 1, 1)
         self.primary:SetText("Say")
         self.primary:SetEnabled(true)
-        self.other:Hide()
+        self.other:SetText("Back")
+        self.other:Show()
         self.stop:SetText("Close")
         return
     end
@@ -259,7 +271,8 @@ function Story:Render()
         self.primary:SetEnabled(true)
     end
 
-    if state.told then self.other:Hide() else self.other:SetText("Other story"); self.other:Show() end
+    self.other:SetText(state.told and "Leave" or "Other story")
+    self.other:Show()
 end
 
 function Story:Close()
@@ -271,7 +284,7 @@ end
 -- fire does not open with the same one.
 function Story:Reset()
     state.story, state.lines, state.index, state.told = nil, nil, 0, false
-    state.mode, state.farewell = nil, nil
+    state.mode, state.resume, state.farewell = nil, nil, nil
 end
 
 -- For the tests and the probe.

@@ -252,30 +252,42 @@ roars. The checkbox shows you before it happens — untick it for this one line.
 
 WoW Forever's camps give you a buff, *Welcoming Campfire*, for as long as you
 stay by the fire. While you have it, a campfire button appears on the minimap;
-leave the camp and it goes. Its tooltip shows the buff's timer. Click it:
+leave the camp and it goes. Its tooltip shows the buff's timer. Click it.
+
+**Standing, there is one thing to do: sit down.** *Sit down* says a line and
+sits your character, which is what the camp wants before it hands out its buffs.
+**Sitting, the menu is everything else:**
 
 ```
- Invite to sit       "There is room by the fire. Sit, rest your feet."
- Sit down            ...and your character sits, which is what the camp
-                     wants before it hands out its buffs
- A toast             with a cheer
- ─────────────
- Tell a story
+ standing                   sitting
+ Sit down                   Invite to sit
+                            A toast           (with a cheer)
+                            ─────────────
+                            Tell a story
 ```
 
-**Stories are told in parts.** Your character sits down with the first part,
-and each part goes out with its own click on **Say** — or its own press of the
-story key, which you can bind under **Esc → Key Bindings → Silvertongue**. After
-each part there is a short pause before the next one is offered, so people have
-time to read. **Other story** swaps it before you begin.
+The game has no way to ask whether you are sitting, so the addon keeps track:
+the sit gesture (its own, or a typed `/sit`) and the sit key sit you down;
+`/stand`, the sit key again, moving, jumping, a fight or a spell with a cast bar
+stand you up. When in doubt it counts you as standing, and moving always puts
+it right.
+
+**Stories are told in parts, to the end.** They open the way stories at a fire
+do — *"Stop me if you have heard this one…"* — and each part goes out with its
+own click on **Say**, or its own press of the story key, which you can bind
+under **Esc → Key Bindings → Silvertongue**. After each part there is a short
+pause before the next one is offered, so people have time to read. **Other
+story** swaps it before you begin.
 
 The game will not let an addon speak on its own, so nothing is ever sent for
 you: the pause only decides when the next part is ready, never when it goes out.
 
-**Getting up ends it.** Move, and the strip swaps the rest of the story for a
-parting line — *"I have to go. I will finish this one another night."* — which,
-like everything else, is only said if you send it. Some stories are only told by
-one people: an orc's grandfather, a Forsaken's burnt bread.
+**Leave** ends a story early, any time after the first line: the strip swaps the
+rest for a parting line — *"I have to go. I will finish this one another
+night."* — which, like everything else, is only said if you send it. **Back**
+returns to the story where you left it. Getting up does not cut a story short,
+and neither does walking away from the camp once you have begun. Some stories
+are only told by one people: an orc's grandfather, a Forsaken's burnt bread.
 
 ---
 

@@ -2107,16 +2107,41 @@ check(not ns.Whisper:IsOpen("Grumgar"), "the window did not close")
 check(not board:IsShown(), "closing the window left its menu on screen")
 
 -- ---------------------------------------------------------------------------
--- The campfire: a minimap button that exists only at a camp, and stories told a
--- part at a time.
+-- The campfire: a minimap button that exists only at a camp, a menu that knows
+-- whether you are sitting, and stories told a part at a time.
+--
+-- In a function of its own rather than a do block: Lua 5.1 allows 200 locals
+-- in one function, and the main chunk of this file is close to that already.
 -- ---------------------------------------------------------------------------
-do
+;(function()
     local campAura, aurasSecret, moving = nil, false, false
     local SPELL = 1289723
     C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == SPELL then return campAura end end }
     C_Secrets = { ShouldAurasBeSecret = function() return aurasSecret end }
     IsPlayerMoving = function() return moving end
     GetTime = function() return 1000 end
+    -- The game's own functions the sitting tracker watches, and hooksecurefunc
+    -- as the client has it: it runs after the original and cannot change it.
+    function SitStandOrDescendStart() end
+    function JumpOrAscendStart() end
+    hooksecurefunc = function(name, fn)
+        local original = _G[name]
+        _G[name] = function(...)
+            local results = { original(...) }
+            fn(...)
+            return unpack(results)
+        end
+    end
+    -- A timer that waits until it is told to fire, so the pause between parts
+    -- can be seen rather than skipped.
+    local realTimer = C_Timer
+    local pending = {}
+    C_Timer = { After = function(_, fn) pending[#pending + 1] = fn end }
+    local function pause()
+        local due = pending
+        pending = {}
+        for _, fn in ipairs(due) do fn() end
+    end
     local AT_CAMP = { spellId = SPELL, name = "Welcoming Campfire", expirationTime = 1042 }
 
     ns.Campfire:Register()
@@ -2147,46 +2172,92 @@ do
     check(ns.Campfire:IsActive(), "a failed aura read was taken as leaving the camp")
     C_UnitAuras.GetPlayerAuraBySpellID = realRead
 
-    -- The tooltip says what the game says about the buff.
-    local lines = {}
-    ns.Campfire.launcher.OnTooltipShow({ AddLine = function(_, text) lines[#lines + 1] = text end })
-    check(table.concat(lines, "|"):find("Welcoming Campfire: 42 s", 1, true) ~= nil,
-          "the tooltip did not show the buff's time: %s", table.concat(lines, " | "))
+    -- The tooltip says what the game says about the buff, and whether you sit.
+    local function tooltipText()
+        local lines = {}
+        ns.Campfire.launcher.OnTooltipShow({ AddLine = function(_, text) lines[#lines + 1] = text end })
+        return table.concat(lines, " | ")
+    end
+    check(tooltipText():find("Welcoming Campfire: 42 s", 1, true) ~= nil,
+          "the tooltip did not show the buff's time: %s", tooltipText())
+    check(tooltipText():find("Sit down to", 1, true) ~= nil, "the tooltip did not say to sit: %s", tooltipText())
 
-    -- The menu: three things to say and a story, opening leftward, silent.
+    -- Standing at the fire, the only thing on offer is sitting down.
     local before = #sent
     local button = newMock("Button")
     ns.Campfire.launcher.OnClick(button, "LeftButton")
     local board = ns.Campfire:Board()
     check(board:IsShown(), "clicking the campfire button opened nothing")
     check(board.context.side == "LEFT", "the campfire menu opens toward the screen edge")
-    check(#board.context.intents == 3, "the campfire menu has %d lines to say", #board.context.intents)
-    check(board.context.actions[1].label == "Tell a story", "no story in the campfire menu")
+    check(#board.context.intents == 1 and board.context.intents[1][2] == "CAMP_SIT",
+          "standing, the menu offered more than sitting down")
+    check(not board.context.actions or #board.context.actions == 0, "standing, a story was on offer")
 
-    board:Pick(board.context.intents[2])
+    board:Pick(board.context.intents[1])
     check(ns.Display:IsShown(), "picking Sit down filled nothing")
     check(#sent == before, "opening the campfire menu or picking from it spoke")
     local emotesBefore = #emoted
     ns.Display:Send("SAY")
     check(#sent == before + 1 and sent[#sent].channel == "SAY", "Sit down did not go out once, in say")
     check(#emoted == emotesBefore + 1 and emoted[#emoted][1] == "SIT", "Sit down went out without sitting")
+    check(ns.Campfire:IsSitting(), "sitting down through the menu did not count as sitting")
+    check(tooltipText():find("Sitting by the fire", 1, true) ~= nil, "the tooltip still says to sit")
+
+    -- Sitting, the menu is everything else.
+    ns.Campfire:Toggle(button)
+    check(board:IsShown(), "the campfire menu did not open sitting down")
+    local offered = {}
+    for _, entry in ipairs(board.context.intents) do offered[entry[2]] = true end
+    check(offered.CAMP_INVITE and offered.CAMP_TOAST, "sitting, inviting or a toast was missing")
+    check(not offered.CAMP_SIT, "sitting, Sit down was still offered")
+    check(board.context.actions and board.context.actions[1].label == "Tell a story", "sitting, no story")
+
+    -- Getting up, however it happens, turns the open menu back to Sit down.
+    moving = true
+    ns.Campfire:Watch()
+    moving = false
+    check(not ns.Campfire:IsSitting(), "walking away did not count as standing")
+    check(board:IsShown() and #board.context.intents == 1, "the open menu did not follow you standing up")
+
+    DoEmote("SIT")                       -- a typed /sit
+    check(ns.Campfire:IsSitting(), "a typed /sit did not count as sitting")
+    DoEmote("STAND")                     -- and /stand
+    check(not ns.Campfire:IsSitting(), "a typed /stand did not count as standing")
+    SitStandOrDescendStart()             -- the sit key, twice
+    check(ns.Campfire:IsSitting(), "the sit key did not sit you down")
+    SitStandOrDescendStart()
+    check(not ns.Campfire:IsSitting(), "the sit key did not stand you up")
+    DoEmote("SIT")
+    JumpOrAscendStart()
+    check(not ns.Campfire:IsSitting(), "jumping did not count as standing")
+    DoEmote("SIT")
+    addon.__events["PLAYER_REGEN_DISABLED"]("PLAYER_REGEN_DISABLED")
+    check(not ns.Campfire:IsSitting(), "a fight did not count as standing")
+    DoEmote("SIT")
+    addon.__events["UNIT_SPELLCAST_START"]("UNIT_SPELLCAST_START", "target")
+    check(ns.Campfire:IsSitting(), "someone else's spell stood you up")
+    addon.__events["UNIT_SPELLCAST_START"]("UNIT_SPELLCAST_START", "player")
+    check(not ns.Campfire:IsSitting(), "casting a spell did not count as standing")
+    check(#sent == before + 1, "sitting and standing spoke")
 
     -- A story. Starting one says nothing and closes the menu under it.
+    DoEmote("SIT")
+    ns.Campfire:Board():Close()
     ns.Campfire:Toggle(button)
     board.context.actions[1].run()
     local st = ns.Story:State()
     check(not board:IsShown(), "the menu stayed open under the story")
     check(ns.Story:IsShown(), "Tell a story showed no strip")
-    check(st.index == 1 and not st.told and st.mode == "ready", "a new story did not start at its first part")
+    check(st.index == 1 and not st.told and st.mode == "ready", "a new story did not start at its first line")
     check(#sent == before + 1, "starting a story spoke")
 
-    -- Another one is fine before the first part, not after.
+    -- Another one is fine before the first line.
     local first = st.story
-    ns.Story:Other()
+    ns.Story:Secondary()
     check(st.story ~= first, "Other story offered the same story again")
 
-    -- The first line is the hook, naming what the story is about, and it is
-    -- where you sit down.
+    -- The first line is the hook, naming what the story is about, and it goes
+    -- out with the sit gesture, in case the tracking had you standing.
     local b = #sent
     emotesBefore = #emoted
     local lines = st.lines
@@ -2196,52 +2267,89 @@ do
     ns.Story:Continue()
     check(#sent == b + 1 and sent[#sent].text == lines[1], "the hook did not go out exactly once")
     check(#emoted == emotesBefore + 1 and emoted[#emoted][1] == "SIT", "the storyteller did not sit down")
-    -- The pause (this timer fires at once) hands over the next part and says nothing.
+
+    -- Then the pause: nothing to press, and nothing said.
+    check(st.mode == "waiting", "there was no pause after the first line")
+    Silvertongue_BindingStory()
+    check(#sent == b + 1, "the story key spoke during the pause")
+    pause()
     check(#sent == b + 1, "the pause between parts spoke on its own")
-    check(st.index == 2 and st.mode == "ready", "the pause did not hand over the second part")
+    check(st.index == 2 and st.mode == "ready", "the pause did not hand over the next line")
 
+    -- Once begun, Other story has become Leave.
     local told = st.story
-    ns.Story:Other()
-    check(st.story == told, "the story was swapped halfway through")
+    ns.Story:Secondary()
+    check(st.story == told and st.mode == "farewell", "the second button did not become Leave")
+    check(#sent == b + 1, "choosing to leave spoke on its own")
+    ns.Story:Back()
+    check(st.mode == "ready" and st.index == 2, "Back did not return to the story where it was")
 
-    -- The key does what the button does, and only the first part sits.
+    -- The key does what the button does, and only the first line sits.
     Silvertongue_BindingStory()
     check(#sent == b + 2 and sent[#sent].text == told.parts[1], "the story key did not tell the story after the hook")
-    check(#emoted == emotesBefore + 1, "a later part sat down again")
+    check(#emoted == emotesBefore + 1, "a later line sat down again")
 
-    -- Getting up ends it, silently. The parting line waits to be sent.
+    -- Getting up no longer cuts it short: the story is yours to finish.
     moving = true
-    ns.Story:Watch()
-    check(st.mode == "farewell", "getting up did not end the story")
-    check(#sent == b + 2, "getting up spoke on its own")
+    ns.Campfire:Watch()
+    moving = false
+    check(ns.Story:IsShown() and st.mode ~= "farewell", "standing up cut the story short")
+
+    -- Leaving during the pause, then taking it back once the pause is over,
+    -- lands on the next line rather than hanging.
+    check(st.mode == "waiting", "no pause after the second line")
+    ns.Story:Leave()
+    pause()
+    check(st.mode == "farewell", "the pause ending threw away the choice to leave")
+    ns.Story:Back()
+    check(st.mode == "ready" and st.index == 3, "back from leaving, the next line was not waiting")
+
+    -- Leaving for real: the parting line goes out when sent, and only then.
     local leave = {}
     for _, line in ipairs(ns.Phrases.CAMPFIRE.CAMP_LEAVE) do leave[line] = true end
+    ns.Story:Leave()
+    check(#sent == b + 2, "Leave spoke before being sent")
     Silvertongue_BindingStory()
     check(#sent == b + 3 and leave[sent[#sent].text], "the parting line did not go out when sent")
     check(not ns.Story:IsShown(), "the strip stayed after the parting line")
-    moving = false
 
-    -- Told to the end, it closes itself, one line per part.
+    -- Told to the end, it closes itself, one line per press.
     ns.Story:Begin(button)
-    local parts = #st.lines
-    for _ = 1, parts do ns.Story:Continue() end
+    local count = #st.lines
+    for _ = 1, count do
+        ns.Story:Continue()
+        pause()
+    end
     check(not ns.Story:IsShown(), "a finished story left its strip up")
-    check(#sent == b + 3 + parts, "a story of %d lines sent %d", parts, #sent - b - 3)
+    check(#sent == b + 3 + count, "a story of %d lines sent %d", count, #sent - b - 3)
 
-    -- Walking away from a strip you never used just closes it.
-    local quiet = #sent
+    -- Leaving the camp: a story begun goes on, one never started goes with it.
     ns.Story:Begin(button)
+    ns.Story:Continue()
     campAura = nil
     ns.Campfire:Check()
     check(not ns.Campfire:IsActive(), "leaving the camp did not register")
     check(shown == false, "the button stayed on the minimap after leaving the camp")
+    check(not ns.Campfire:IsSitting(), "still sitting after leaving the camp")
+    check(ns.Story:IsShown(), "leaving the camp took a story you had begun")
+    ns.Story:Close()
+
+    campAura = AT_CAMP
+    ns.Campfire:Check()
+    DoEmote("SIT")
+    ns.Story:Begin(button)
+    local quiet = #sent
+    campAura = nil
+    ns.Campfire:Check()
     check(not ns.Story:IsShown(), "an unstarted story outlived the camp")
     check(#sent == quiet, "leaving the camp spoke")
 
     -- And away from a camp, the button does nothing even if clicked.
     ns.Campfire.launcher.OnClick(button, "LeftButton")
     check(not board:IsShown(), "the campfire menu opened away from any camp")
-end
+
+    C_Timer = realTimer
+end)()
 
 print(errors == 0 and "UI SMOKE: ALL CHECKS PASSED" or ("UI SMOKE: " .. errors .. " FAILURES"))
 print(string.format("messages sent during the whole run: %d (all via explicit Send calls)", #sent))
