@@ -28,7 +28,8 @@ local BUTTON_H = 20
 
 -- mode: "ready" (a part waits for you), "waiting" (the pause after one went
 -- out) or "farewell" (you got up; the parting line waits for you).
-local state = { story = nil, index = 0, told = false, mode = nil, farewell = nil, last = nil }
+-- lines: what is actually said, in order -- a hook, then the story's parts.
+local state = { story = nil, lines = nil, index = 0, told = false, mode = nil, farewell = nil, last = nil }
 
 local FALLBACK_FAREWELL = "I have to go. I will finish this one another night."
 
@@ -49,6 +50,20 @@ function Story:Pick(avoid)
     if #pool == 0 and avoid and eligible(avoid) then pool[1] = avoid end
     if #pool == 0 then return nil end
     return pool[math.random(#pool)]
+end
+
+-- The hook and the parts, as they will be said. The hook is drawn fresh each
+-- time, so the same story opens differently from one fire to the next. A story
+-- without an "about" simply starts with its first part.
+function Story:Lines(story)
+    local lines = {}
+    local hooks = ns.StoryHooks
+    if story.about and hooks and #hooks > 0 then
+        local hook = hooks[math.random(#hooks)]
+        lines[1] = hook:gsub("{about}", function() return story.about end)
+    end
+    for _, part in ipairs(story.parts) do lines[#lines + 1] = part end
+    return lines
 end
 
 function Story:Create()
@@ -134,7 +149,7 @@ end
 function Story:Begin(anchor)
     local story = self:Pick(state.last)
     if not story then return end
-    state.story, state.index, state.told = story, 1, false
+    state.story, state.lines, state.index, state.told = story, self:Lines(story), 1, false
     state.mode, state.farewell = "ready", nil
 
     self:Create()
@@ -149,15 +164,15 @@ function Story:Continue()
     if state.mode == "farewell" then return self:SayFarewell() end
     if state.mode ~= "ready" or not state.story then return end
 
-    local part = state.story.parts[state.index]
-    -- The first part is where you sit down.
+    local part = state.lines[state.index]
+    -- The first line, the hook, is where you sit down.
     local emote = (state.index == 1) and "SIT" or nil
     local used = ns.SendPhrase(part, "SAY", nil, emote)
     if not used then return end
 
     state.told = true
     state.last = state.story
-    if state.index >= #state.story.parts then
+    if state.index >= #state.lines then
         self:Close()
         return
     end
@@ -180,7 +195,7 @@ function Story:Other()
     if state.told or not state.story then return end
     local story = self:Pick(state.story)
     if not story or story == state.story then return end
-    state.story, state.index = story, 1
+    state.story, state.lines, state.index = story, self:Lines(story), 1
     self:Render()
 end
 
@@ -229,8 +244,8 @@ function Story:Render()
     end
     if not story then return end
 
-    self.title:SetText(("%s  (%d/%d)"):format(story.title, state.index, #story.parts))
-    self.text:SetText(story.parts[state.index])
+    self.title:SetText(("%s  (%d/%d)"):format(story.title, state.index, #state.lines))
+    self.text:SetText(state.lines[state.index])
     self.stop:SetText("Stop")
 
     if state.mode == "waiting" then
@@ -255,7 +270,7 @@ end
 -- Forgets the story in hand, and keeps which one was told last so the next
 -- fire does not open with the same one.
 function Story:Reset()
-    state.story, state.index, state.told = nil, 0, false
+    state.story, state.lines, state.index, state.told = nil, nil, 0, false
     state.mode, state.farewell = nil, nil
 end
 

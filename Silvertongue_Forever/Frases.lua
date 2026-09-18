@@ -8,8 +8,9 @@
 -- a line may use {name}, {race} and {class}, which the engine fills in.
 --
 -- Stories for the campfire are the one other shape: ns.Stories is a list of
--- { title = "...", parts = { "...", "..." } }, told a part at a time, with an
--- optional race = or class = for the ones only that race or class would tell.
+-- { title = "...", about = "...", parts = { "...", "..." } }, told a part at a
+-- time after one of ns.StoryHooks, with an optional race = or class = for the
+-- ones only that race or class would tell.
 --
 -- Changing, adding or removing lines inside an intent that already exists is
 -- all a replacement file needs. A brand new intent or category also needs a
@@ -3278,15 +3279,30 @@ for axis, byKey in pairs(FLAVOUR) do
     end
 end
 
+-- How a story starts: the teaser everybody at a fire has heard a hundred times,
+-- before the story itself. {about} is replaced by the story's own "about", so
+-- the same story does not open the same way every night. This is the line you
+-- sit down with.
+ns.StoryHooks = {
+    "Did I ever tell you about {about}? No? Sit down, then.",
+    "Get comfortable. This is the one about {about}.",
+    "Have I told you about {about}? I have? Well, it has got better since.",
+    "Right. This one is true. Mostly. It is about {about}.",
+    "Speaking of fires, did I ever tell you about {about}?",
+    "Stop me if you have heard this one. It is about {about}.",
+}
+
 -- Stories are told a part at a time. Each part is its own line in /say, sent by
--- its own click, so each one has to stand on its own and fit in one message. A
--- story with a race or a class is only told by that race or class; the rest
--- anyone can tell.
+-- its own click, so each one has to stand on its own and fit in one message.
+-- The first line is always a hook from above; the parts carry on from it, so
+-- they should not repeat what the "about" already said. A story with a race or
+-- a class is only told by that race or class; the rest anyone can tell.
 ns.Stories = {
     {
         title = "The boar",
+        about = "the boar that followed me for three days",
         parts = {
-            "A boar followed me for three days once. Everywhere I camped, there it was, just past the firelight, watching.",
+            "Three days, it followed me. Everywhere I camped, there it was, just past the firelight, watching.",
             "I thought it was hunting me. I slept with my blade in my hand. I barely slept at all.",
             "On the third night it walked right up to the fire, bold as a guard captain, and stuck its snout in my pack.",
             "Turned out I had its dinner in there. We parted as friends. Well. I ate the dinner.",
@@ -3294,8 +3310,9 @@ ns.Stories = {
     },
     {
         title = "The end of the Barrens",
+        about = "the man who knew where the Barrens ends",
         parts = {
-            "I met a man in the Barrens who swore he knew where it ended. Said he had seen the edge with his own eyes.",
+            "I met him at a crossroads. He swore he had seen the edge of the Barrens with his own eyes.",
             "I walked with him four days. Grass, then more grass, then a hill that was also grass.",
             "On the fourth day he stopped, looked around, and said he must have been thinking of somewhere else.",
             "I do not think the Barrens ends. I think it just stops when it gets bored.",
@@ -3303,8 +3320,9 @@ ns.Stories = {
     },
     {
         title = "The goblin's map",
+        about = "the goblin who sold me a treasure map",
         parts = {
-            "A goblin sold me a map to a hidden treasure. Very cheap. That should have been the first warning.",
+            "It was a very cheap map. That should have been my first warning.",
             "I followed it for a week. Caves, a swamp, and one very rude crocolisk.",
             "At the end, under a stone, there was a chest. Inside the chest was a second map.",
             "I found the goblin again. He wanted twice as much for that one.",
@@ -3312,6 +3330,7 @@ ns.Stories = {
     },
     {
         title = "The water and the kodo",
+        about = "the young orc, the well and the sleeping kodo",
         race = "ORC",
         parts = {
             "My grandfather told this one at every fire. A young orc asked the elders how to become brave.",
@@ -3322,6 +3341,7 @@ ns.Stories = {
     },
     {
         title = "The burnt bread",
+        about = "my daughter's burnt bread",
         race = "SCOURGE",
         parts = {
             "The last time I sat by a fire this long, I was alive, and it was my own hearth in Lordaeron.",
@@ -3332,6 +3352,7 @@ ns.Stories = {
     },
     {
         title = "The first fire",
+        about = "the very first fire",
         race = "TAUREN",
         parts = {
             "My people say the first fire was a gift. Lightning struck a tree, and a young tauren sat by it all night so it would not die.",

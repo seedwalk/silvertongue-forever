@@ -2185,11 +2185,16 @@ do
     ns.Story:Other()
     check(st.story ~= first, "Other story offered the same story again")
 
-    -- The first part: one line, and you sit.
+    -- The first line is the hook, naming what the story is about, and it is
+    -- where you sit down.
     local b = #sent
     emotesBefore = #emoted
+    local lines = st.lines
+    check(#lines == #st.story.parts + 1, "the story was not a hook followed by its parts")
+    check(lines[1]:find(st.story.about, 1, true) ~= nil and not lines[1]:find("{", 1, true),
+          "the hook did not name the story: %s", tostring(lines[1]))
     ns.Story:Continue()
-    check(#sent == b + 1 and sent[#sent].text == st.last.parts[1], "the first part did not go out exactly once")
+    check(#sent == b + 1 and sent[#sent].text == lines[1], "the hook did not go out exactly once")
     check(#emoted == emotesBefore + 1 and emoted[#emoted][1] == "SIT", "the storyteller did not sit down")
     -- The pause (this timer fires at once) hands over the next part and says nothing.
     check(#sent == b + 1, "the pause between parts spoke on its own")
@@ -2201,7 +2206,7 @@ do
 
     -- The key does what the button does, and only the first part sits.
     Silvertongue_BindingStory()
-    check(#sent == b + 2 and sent[#sent].text == told.parts[2], "the story key did not tell the next part")
+    check(#sent == b + 2 and sent[#sent].text == told.parts[1], "the story key did not tell the story after the hook")
     check(#emoted == emotesBefore + 1, "a later part sat down again")
 
     -- Getting up ends it, silently. The parting line waits to be sent.
@@ -2218,10 +2223,10 @@ do
 
     -- Told to the end, it closes itself, one line per part.
     ns.Story:Begin(button)
-    local parts = #st.story.parts
+    local parts = #st.lines
     for _ = 1, parts do ns.Story:Continue() end
     check(not ns.Story:IsShown(), "a finished story left its strip up")
-    check(#sent == b + 3 + parts, "a story of %d parts sent %d lines", parts, #sent - b - 3)
+    check(#sent == b + 3 + parts, "a story of %d lines sent %d", parts, #sent - b - 3)
 
     -- Walking away from a strip you never used just closes it.
     local quiet = #sent

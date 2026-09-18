@@ -624,6 +624,36 @@ for i, story in ipairs(ns.Stories or {}) do
 end
 if sharedStories < 2 then fail("only %d stories anyone can tell; Other story needs more", sharedStories) end
 
+-- Every story opens with a hook, and every hook names the story it opens: one
+-- {about}, nothing else to fill, and short enough with the longest "about" in.
+local hooks = ns.StoryHooks or {}
+if #hooks < 5 then fail("only %d story hooks; the same opening every night gets old", #hooks) end
+local longestAbout = ""
+for i, story in ipairs(ns.Stories or {}) do
+    if type(story.about) ~= "string" or story.about == "" then
+        fail("story %d (%s) has no about, so no hook can open it", i, tostring(story.title))
+    else
+        if #story.about > #longestAbout then longestAbout = story.about end
+        if story.about:find("{", 1, true) then fail("story %d's about has a placeholder", i) end
+        if not story.race and not story.class then
+            for _, word in ipairs(RACIAL) do
+                if story.about:lower():find(word, 1, true) then
+                    fail("story %d is anyone's story but its about belongs to one people: %s", i, story.about)
+                end
+            end
+        end
+    end
+end
+for i, hook in ipairs(hooks) do
+    local _, abouts = hook:gsub("{about}", "")
+    if abouts ~= 1 then fail("hook %d names the story %d times: %s", i, abouts, hook) end
+    local rest = hook:gsub("{about}", "")
+    if rest:find("{", 1, true) then fail("hook %d has a placeholder nothing fills: %s", i, hook) end
+    local said = hook:gsub("{about}", function() return longestAbout end)
+    if #said > 200 then fail("hook %d is %d bytes with the longest about in it", i, #said) end
+    if hook:match("^%s") or hook:match("%s$") then fail("hook %d has stray whitespace", i) end
+end
+
 -- Sitting down sits, a toast cheers, and the parting line mid-story is there.
 if Engine:EmoteFor("CAMPFIRE", "CAMP_SIT", ns.Phrases.CAMPFIRE.CAMP_SIT[1]) ~= "SIT" then
     fail("sitting down by the fire does not sit")
