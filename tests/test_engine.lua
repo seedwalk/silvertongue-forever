@@ -1,4 +1,5 @@
--- Standalone harness: loads Settings + RP/* with stubs and hammers the engine.
+-- Standalone harness: loads Settings, the engine and the phrase library with
+-- stubs and hammers the engine.
 local DIR = "../Silvertongue_Forever/"
 local ns = {}
 
@@ -30,9 +31,7 @@ local function load(file)
 end
 
 load("Settings.lua")
-for _, f in ipairs({"Engine", "General", "Party", "Horde", "Shaman", "Rogue", "Warrior", "Paladin", "Hunter", "Priest", "Mage", "Warlock", "Druid", "Attitude", "Classes", "Races", "Target", "Self", "Alliance", "Emotes"}) do
-    load("RP/" .. f .. ".lua")
-end
+for _, f in ipairs({"Engine.lua", "Frases.lua", "Emotes.lua"}) do load(f) end
 
 ns.addon = { db = { profile = { favorites = {} } } }
 local Engine = ns.Engine

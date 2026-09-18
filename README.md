@@ -341,8 +341,12 @@ them. A line that needs a people behind it goes in a race layer.
 
 ## Contributing
 
-The phrases live in `Silvertongue_Forever/RP/` as plain Lua tables. Adding lines, a race,
-a class or a faction is data — no other file needs to change.
+Every phrase lives in one file, `Silvertongue_Forever/Frases.lua`, as plain Lua
+tables. Replacing that file replaces the whole library; adding lines, a race, a
+class or a faction is data, and no other file needs to change. It has to stay
+Lua, because the game will not let an addon read anything else. A brand new
+intent or category also needs a row in one of the menus under `UI/` before
+anybody can reach it.
 
 `LUA=/path/to/lua5.1 tests/run.sh` runs three checks against the source with the
 game API stubbed: that the TOC and the file tree agree, that the phrase library

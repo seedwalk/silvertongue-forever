@@ -366,9 +366,7 @@ libs["LibDBIcon-1.0"] = { Register = function() end, Hide = function() end, Show
 local function load(file) return assert(loadfile(DIR .. file))("Silvertongue_Forever", ns) end
 load("Settings.lua")
 load("Log.lua")
-for _, f in ipairs({"Engine","General","Party","Horde","Shaman","Rogue","Warrior","Paladin",
-                    "Hunter","Priest","Mage","Warlock","Druid","Attitude","Classes","Races",
-                    "Target","Self","Alliance","Whisper","Emotes"}) do load("RP/"..f..".lua") end
+for _, f in ipairs({"Engine.lua","Frases.lua","Emotes.lua"}) do load(f) end
 for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
 load("Core.lua")
 
