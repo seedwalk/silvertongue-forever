@@ -354,6 +354,29 @@ playerRace, playerClass, playerFaction = "BloodElf", "MAGE", "Horde"
 Engine:ForgetPlayer()
 if poolFor("PALADIN", "LIGHT")[BLOOD_KNIGHT] then fail("a blood elf mage was given the paladin line") end
 
+-- WoW Forever's Forsaken paladin, the same way: his own line, and only his.
+local FORSAKEN_KNIGHT = "I was a paladin before I died. Nobody told the Light I had stopped."
+playerRace, playerClass, playerFaction = "Scourge", "PALADIN", "Horde"
+Engine:ForgetPlayer()
+if not poolFor("PALADIN", "LIGHT")[FORSAKEN_KNIGHT] then
+    fail("a Forsaken paladin never got his own line")
+end
+if poolFor("PALADIN", "LIGHT")[BLOOD_KNIGHT] then
+    fail("a Forsaken paladin was given the Blood Knight line")
+end
+
+playerClass = "PRIEST"
+Engine:ForgetPlayer()
+if poolFor("PALADIN", "LIGHT")[FORSAKEN_KNIGHT] then
+    fail("a Forsaken priest was given the Forsaken paladin line")
+end
+
+playerRace, playerClass, playerFaction = "Human", "PALADIN", "Alliance"
+Engine:ForgetPlayer()
+if poolFor("PALADIN", "LIGHT")[FORSAKEN_KNIGHT] then
+    fail("a human paladin was given the Forsaken paladin line")
+end
+
 -- And the axis stays small on purpose: it is the escape hatch, not the model.
 local combos = 0
 for _ in pairs(ns.Phrases.SELF.COMBO) do combos = combos + 1 end

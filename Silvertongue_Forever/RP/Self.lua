@@ -1079,6 +1079,33 @@ ns.Phrases.SELF.COMBO = {
         },
     },
 
+    -- New in WoW Forever. A knight of Lordaeron who died and kept the oath: the
+    -- Light still answers and still burns, the priest's line said with a
+    -- sword in hand. Their own story is retribution, not redemption.
+    ["SCOURGE:PALADIN"] = {
+        PALADIN = {
+            LIGHT = {
+                "The Light still comes when I call. It hurts every time. I call anyway.",
+                "It burns what is left of me and mends whoever stands beside me. A fair trade.",
+                "I was a paladin before I died. Nobody told the Light I had stopped.",
+            },
+            JUDGEMENT = {
+                "Redemption is for the living. I will settle for retribution.",
+                "I do not seek forgiveness. I seek the ones who made me like this.",
+            },
+            OATH = {
+                "I swore my oath in Lordaeron. The kingdom fell. The oath did not.",
+                "Death was not on the list of reasons to stop.",
+            },
+            HEALING = {
+                "I can close your wounds. Do not ask me to close mine.",
+            },
+            DOUBT = {
+                "Some days I cannot tell if the Light answers me or only pities me.",
+            },
+        },
+    },
+
     -- The loa.
     ["TROLL:PRIEST"] = {
         PRIEST = {

@@ -77,7 +77,7 @@ local SELF_LAYERS = {
     -- A few pairings mean something neither half says alone: a blood elf
     -- paladin took the Light rather than being given it, a draenei shaman
     -- adopted a tradition the orcs inherited. Last, so it colours everything
-    -- else, and deliberately small -- there are six of these, not forty-five.
+    -- else, and deliberately small -- there are seven of these, not forty-five.
     { "COMBO", function()
         local race, class = Engine:GetPlayerRace(), Engine:GetPlayerClass()
         if not race or not class then return nil end
