@@ -19,7 +19,7 @@ ns.EMOTE_LIST = {
     "THANK", "APOLOGIZE", "CONGRATULATE", "APPLAUD", "CHEER", "VICTORY",
     "LAUGH", "CHUCKLE", "SMILE", "YES", "NO", "SHRUG", "SIGH", "POINT",
     "FLEX", "ROAR", "CHARGE", "THREATEN", "GLARE", "STARE", "RUDE",
-    "MOURN", "PRAY", "TALK",
+    "MOURN", "PRAY", "TALK", "SIT",
 }
 
 ns.EMOTE_NONE = "NONE"
@@ -66,6 +66,11 @@ ns.Emotes.BY_INTENT = {
     ENEMY_MOCK       = "RUDE",
     ENEMY_RESPECT    = "SALUTE",
     ENEMY_VICTORY    = "FLEX",
+    -- At a camp. Sitting is what the camp asks of you before it gives its
+    -- buffs, so the line and the gesture are the same thing.
+    CAMP_INVITE      = "WELCOME",
+    CAMP_SIT         = "SIT",
+    CAMP_TOAST       = "CHEER",
     -- Deliberately left without a gesture: WARN, WIPE, MANA, SCOUT, WAIT and
     -- the rest read worse with one.
 }

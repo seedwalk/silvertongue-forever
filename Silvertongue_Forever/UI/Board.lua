@@ -161,7 +161,7 @@ function Board:AcquireRow(index)
 end
 
 -- context = { key, title, subtitle, intents, actions, ctx, rebuild,
---             recipient, channels, emoteTarget }
+--             recipient, channels, emoteTarget, side }
 function Board:Open(anchor, context)
     self:Create()
 
@@ -197,24 +197,13 @@ function Board:Open(anchor, context)
                 y = y + 4
                 emitted = false
             end
-        elseif entry.setDungeon then
-            -- A setting rather than something to say: it changes what the
-            -- adverts name and closes nothing.
-            local row = self:AcquireRow(index)
-            row:ClearAllPoints()
-            row:SetPoint("TOPLEFT", PAD, -y)
-            row.label:SetText(entry.label)
-            row.label:SetTextColor(0.75, 0.75, 0.75)
-            row.entry, row.action, row.setDungeon = nil, nil, entry.setDungeon
-            row:Show()
-            index, y, emitted = index + 1, y + ROW_H, true
         else
             local row = self:AcquireRow(index)
             row:ClearAllPoints()
             row:SetPoint("TOPLEFT", PAD, -y)
             row.label:SetText(entry[3])
             row.label:SetTextColor(1, 1, 1)
-            row.entry, row.action, row.setDungeon = entry, nil, nil
+            row.entry, row.action = entry, nil
             row:Show()
             index, y, emitted = index + 1, y + ROW_H, true
         end
@@ -238,7 +227,7 @@ function Board:Open(anchor, context)
             row:SetPoint("TOPLEFT", PAD, -y)
             row.label:SetText(action.label)
             row.label:SetTextColor(1, 0.82, 0)
-            row.entry, row.action, row.setDungeon = nil, action, nil
+            row.entry, row.action = nil, action
             row:Show()
             index, y = index + 1, y + ROW_H
         end
@@ -253,9 +242,15 @@ function Board:Open(anchor, context)
     -- drops down covers the very rows you would reach for next. Anchored by its
     -- top edge, so a longer menu grows downward and never shifts what is
     -- already under the cursor. Clamping keeps it on screen at the edges.
+    -- A control on the right edge of the screen asks for the left instead,
+    -- or clamping would push the menu back over the control itself.
     if anchor then
         self.frame:ClearAllPoints()
-        self.frame:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 10, 6)
+        if context.side == "LEFT" then
+            self.frame:SetPoint("TOPRIGHT", anchor, "TOPLEFT", -10, 6)
+        else
+            self.frame:SetPoint("TOPLEFT", anchor, "TOPRIGHT", 10, 6)
+        end
     elseif not self.frame:GetPoint() then
         self.frame:SetPoint("CENTER")
     end

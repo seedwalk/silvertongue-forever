@@ -84,7 +84,6 @@ A small speech bubble sits under your level. Press it and four rows fan out:
  ⚔  Horde        your faction
  🗡 Rogue        your class
  😱 Attitude     when you have an opinion
- 🎲 Group        finding one, or filling yours
 ```
 
 Press it again and they fold away. Pick one and its menu opens beside it. They
@@ -249,6 +248,35 @@ conversation starts before they have spoken.
 Lines come with the matching emote, so your character actually bows, salutes or
 roars. The checkbox shows you before it happens — untick it for this one line.
 
+### By the campfire
+
+WoW Forever's camps give you a buff, *Welcoming Campfire*, for as long as you
+stay by the fire. While you have it, a campfire button appears on the minimap;
+leave the camp and it goes. Its tooltip shows the buff's timer. Click it:
+
+```
+ Invite to sit       "There is room by the fire. Sit, rest your feet."
+ Sit down            ...and your character sits, which is what the camp
+                     wants before it hands out its buffs
+ A toast             with a cheer
+ ─────────────
+ Tell a story
+```
+
+**Stories are told in parts.** Your character sits down with the first part,
+and each part goes out with its own click on **Say** — or its own press of the
+story key, which you can bind under **Esc → Key Bindings → Silvertongue**. After
+each part there is a short pause before the next one is offered, so people have
+time to read. **Other story** swaps it before you begin.
+
+The game will not let an addon speak on its own, so nothing is ever sent for
+you: the pause only decides when the next part is ready, never when it goes out.
+
+**Getting up ends it.** Move, and the strip swaps the rest of the story for a
+parting line — *"I have to go. I will finish this one another night."* — which,
+like everything else, is only said if you send it. Some stories are only told by
+one people: an orc's grandfather, a Forsaken's burnt bread.
+
 ---
 
 ## Making it yours
@@ -307,7 +335,6 @@ locked out.
 | `/silvertongue faction` | on your faction tab |
 | `/silvertongue attitude` | on the Attitude tab |
 | `/silvertongue anchors` | show or hide the controls on the unit frames |
-| `/silvertongue minimap` | show or hide the minimap button |
 | `/silvertongue probe` | what the addon found on your frames, and what it has stored |
 | `/silvertongue chatdebug` | print the next chat lines raw, for reporting a bug |
 | `/silver` | short form of all of the above |

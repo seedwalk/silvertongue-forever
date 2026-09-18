@@ -367,7 +367,7 @@ local function load(file) return assert(loadfile(DIR .. file))("Silvertongue_For
 load("Settings.lua")
 load("Log.lua")
 for _, f in ipairs({"Engine.lua","Frases.lua","Emotes.lua"}) do load(f) end
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks","Story","Campfire"}) do load("UI/"..f..".lua") end
 load("Core.lua")
 
 local addon = ns.addon
@@ -717,12 +717,7 @@ for arg, tab in pairs({ party = "PARTY", target = "TARGET", horde = "FACTION", s
     addon.__cmd(arg)
     check(ns.Tabs.current == tab, "/silvertongue %s opened %s", arg, tostring(ns.Tabs.current))
 end
-addon.__cmd("minimap")
 addon.__cmd("nonsense")
-
-local before = #sent
-addon:ShowQuickMenu()
-check(#sent == before, "a quick action sent a message on its own")
 
 -- 12. The class tab follows the character, and class-flagged lines do too.
 local function tabKeys()
@@ -746,7 +741,7 @@ ns.Engine:ForgetPlayer()
 ns.Window.frame = nil
 ns.TargetUI.headers = nil
 ns.PartyUI.headers = nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks","Story","Campfire"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 
 check(labelFor("CLASS") == "Rogue", "rogue got class tab labelled %s", tostring(labelFor("CLASS")))
@@ -780,7 +775,7 @@ ns.Engine:ForgetPlayer()
 ns.Window.frame = nil
 ns.TargetUI.headers = nil
 ns.PartyUI.headers = nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks","Story","Campfire"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 check(labelFor("CLASS") == nil, "a class with no phrases was given a tab")
 addon.__cmd("shaman")   -- must not land on a tab that does not exist
@@ -789,23 +784,34 @@ ns.Tabs:Select("PARTY")
 ns.Preview:RequestOrReroll("PARTY", "MANA", nil)
 check(ns.Preview:GetText() ~= "", "that character got no OOM line")
 
--- 13. The key binding. One binding, no header, and it must not be able to put
---     anything in chat on its own.
+-- 13. The key bindings. Two: open and close, and the next part of a story. No
+--     header, and neither can put anything in chat on its own -- the story one
+--     sends only what is already waiting for you, one line per press, which is
+--     what a press of the Say button does.
 _G.__player = { name = "Silvertongue", className = "Shaman", classToken = "SHAMAN",
                 raceName = "Orc", raceToken = "Orc", faction = "Horde" }
 ns.Engine:ForgetPlayer()
 ns.Window.frame = nil
 ns.TargetUI.headers = nil
 ns.PartyUI.headers = nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks","Story","Campfire"}) do load("UI/"..f..".lua") end
 
 local xml = io.open(DIR .. "Bindings.xml"):read("*a")
 local declared = {}
 for name in xml:gmatch('<Binding name="([%w_]+)"') do declared[#declared + 1] = name end
-check(#declared == 1, "expected one binding, Bindings.xml declares %d", #declared)
-check(declared[1] == "SILVERTONGUE_TOGGLE", "the binding is named %s", declared[1])
-check(_G["BINDING_NAME_" .. declared[1]] ~= nil, "%s has no display name", declared[1])
-check(type(Silvertongue_BindingToggle) == "function", "the binding has no handler")
+local EXPECTED_BINDINGS = {
+    SILVERTONGUE_TOGGLE = "Silvertongue_BindingToggle",
+    SILVERTONGUE_STORY  = "Silvertongue_BindingStory",
+}
+local expectedCount = 0
+for _ in pairs(EXPECTED_BINDINGS) do expectedCount = expectedCount + 1 end
+check(#declared == expectedCount, "expected %d bindings, Bindings.xml declares %d", expectedCount, #declared)
+for _, name in ipairs(declared) do
+    check(EXPECTED_BINDINGS[name] ~= nil, "an unexpected binding is declared: %s", name)
+    check(_G["BINDING_NAME_" .. name] ~= nil, "%s has no display name", name)
+    local handler = EXPECTED_BINDINGS[name]
+    check(handler and type(_G[handler]) == "function", "%s has no handler", name)
+end
 
 -- This client honours `category`, not `header`, and reads the category as a
 -- full global name. Getting this wrong renders the heading as raw text.
@@ -821,9 +827,17 @@ for comment in xml:gmatch("<!%-%-(.-)%-%->") do
     check(not comment:find("%-%-"), "an XML comment contains a double hyphen")
 end
 
--- The binding body has to survive the addon failing to load.
-local body = xml:match("<Binding[^>]*>(.-)</Binding>")
-check(body:find("if Silvertongue_BindingToggle"), "the binding body is not guarded against a failed load")
+-- Every binding body has to survive the addon failing to load.
+for name, body in xml:gmatch('<Binding name="([%w_]+)"[^>]*>(.-)</Binding>') do
+    local handler = EXPECTED_BINDINGS[name]
+    check(handler and body:find("if " .. handler, 1, true),
+          "the %s binding body is not guarded against a failed load", name)
+end
+
+-- With no story in hand, the story key says nothing at all.
+local beforeStoryKey = #sent
+Silvertongue_BindingStory()
+check(#sent == beforeStoryKey, "the story key put something in chat with no story told")
 
 ns.Config:Hide()
 local beforeBind = #sent
@@ -842,7 +856,7 @@ _G.__player = { name = "Silvertongue", className = "Shaman", classToken = "SHAMA
                 raceName = "Orc", raceToken = "Orc", faction = "Horde" }
 ns.Engine:ForgetPlayer()
 ns.Window.frame, ns.TargetUI.headers, ns.PartyUI.headers = nil, nil, nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks","Story","Campfire"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 check(labelOf("FACTION") == "Horde", "a Horde character got the %s tab", tostring(labelOf("FACTION")))
 ns.Tabs:Select("FACTION")
@@ -853,7 +867,7 @@ _G.__player = { name = "Alaric", className = "Rogue", classToken = "ROGUE",
                 raceName = "Human", raceToken = "Human", faction = "Alliance" }
 ns.Engine:ForgetPlayer()
 ns.Window.frame, ns.TargetUI.headers, ns.PartyUI.headers = nil, nil, nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks","Story","Campfire"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 check(labelOf("FACTION") == "Alliance", "an Alliance character got the %s tab", tostring(labelOf("FACTION")))
 ns.Tabs:Select("FACTION")
@@ -867,7 +881,7 @@ _G.__player = { name = "Silvertongue", className = "Shaman", classToken = "SHAMA
                 raceName = "Orc", raceToken = "Orc", faction = "Horde" }
 ns.Engine:ForgetPlayer()
 ns.Window.frame, ns.TargetUI.headers, ns.PartyUI.headers = nil, nil, nil
-for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks"}) do load("UI/"..f..".lua") end
+for _, f in ipairs({"Window","Preview","Tabs","Party","Target","Config","Board","Display","Contexts","Anchors","Whisper","ChatLinks","Story","Campfire"}) do load("UI/"..f..".lua") end
 ns.Window:Show("GENERAL")
 addon.db.profile.custom = {}
 
@@ -2091,6 +2105,138 @@ check(#ns.Log:Lines("Grumgar") == linesBefore + 1, "the sent line was never reco
 ns.Whisper:Close("Grumgar")
 check(not ns.Whisper:IsOpen("Grumgar"), "the window did not close")
 check(not board:IsShown(), "closing the window left its menu on screen")
+
+-- ---------------------------------------------------------------------------
+-- The campfire: a minimap button that exists only at a camp, and stories told a
+-- part at a time.
+-- ---------------------------------------------------------------------------
+do
+    local campAura, aurasSecret, moving = nil, false, false
+    local SPELL = 1289723
+    C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == SPELL then return campAura end end }
+    C_Secrets = { ShouldAurasBeSecret = function() return aurasSecret end }
+    IsPlayerMoving = function() return moving end
+    GetTime = function() return 1000 end
+    local AT_CAMP = { spellId = SPELL, name = "Welcoming Campfire", expirationTime = 1042 }
+
+    ns.Campfire:Register()
+    local shown = nil
+    ns.Campfire.icon.Show = function(_, name) shown = name end
+    ns.Campfire.icon.Hide = function(_, name) if shown == name then shown = false end end
+
+    check(ns.Campfire.db.hide == true, "the campfire button was registered visible")
+    ns.Campfire:Check()
+    check(not ns.Campfire:IsActive(), "a camp with no campfire buff")
+
+    campAura = AT_CAMP
+    ns.Campfire:Check()
+    check(ns.Campfire:IsActive(), "the campfire buff did not count as being at a camp")
+    check(shown == "Silvertongue_Campfire", "the button was not shown at the camp")
+    check(ns.Campfire.db.hide == false, "the button's saved state still says hidden")
+
+    -- In combat the game will not say. That is not the same as leaving.
+    aurasSecret, campAura = true, nil
+    ns.Campfire:Check()
+    check(ns.Campfire:IsActive(), "secret auras were read as leaving the camp")
+    aurasSecret, campAura = false, AT_CAMP
+
+    -- Nor is a read that throws.
+    local realRead = C_UnitAuras.GetPlayerAuraBySpellID
+    C_UnitAuras.GetPlayerAuraBySpellID = function() error("Auras cannot be accessed when secret") end
+    ns.Campfire:Check()
+    check(ns.Campfire:IsActive(), "a failed aura read was taken as leaving the camp")
+    C_UnitAuras.GetPlayerAuraBySpellID = realRead
+
+    -- The tooltip says what the game says about the buff.
+    local lines = {}
+    ns.Campfire.launcher.OnTooltipShow({ AddLine = function(_, text) lines[#lines + 1] = text end })
+    check(table.concat(lines, "|"):find("Welcoming Campfire: 42 s", 1, true) ~= nil,
+          "the tooltip did not show the buff's time: %s", table.concat(lines, " | "))
+
+    -- The menu: three things to say and a story, opening leftward, silent.
+    local before = #sent
+    local button = newMock("Button")
+    ns.Campfire.launcher.OnClick(button, "LeftButton")
+    local board = ns.Campfire:Board()
+    check(board:IsShown(), "clicking the campfire button opened nothing")
+    check(board.context.side == "LEFT", "the campfire menu opens toward the screen edge")
+    check(#board.context.intents == 3, "the campfire menu has %d lines to say", #board.context.intents)
+    check(board.context.actions[1].label == "Tell a story", "no story in the campfire menu")
+
+    board:Pick(board.context.intents[2])
+    check(ns.Display:IsShown(), "picking Sit down filled nothing")
+    check(#sent == before, "opening the campfire menu or picking from it spoke")
+    local emotesBefore = #emoted
+    ns.Display:Send("SAY")
+    check(#sent == before + 1 and sent[#sent].channel == "SAY", "Sit down did not go out once, in say")
+    check(#emoted == emotesBefore + 1 and emoted[#emoted][1] == "SIT", "Sit down went out without sitting")
+
+    -- A story. Starting one says nothing and closes the menu under it.
+    ns.Campfire:Toggle(button)
+    board.context.actions[1].run()
+    local st = ns.Story:State()
+    check(not board:IsShown(), "the menu stayed open under the story")
+    check(ns.Story:IsShown(), "Tell a story showed no strip")
+    check(st.index == 1 and not st.told and st.mode == "ready", "a new story did not start at its first part")
+    check(#sent == before + 1, "starting a story spoke")
+
+    -- Another one is fine before the first part, not after.
+    local first = st.story
+    ns.Story:Other()
+    check(st.story ~= first, "Other story offered the same story again")
+
+    -- The first part: one line, and you sit.
+    local b = #sent
+    emotesBefore = #emoted
+    ns.Story:Continue()
+    check(#sent == b + 1 and sent[#sent].text == st.last.parts[1], "the first part did not go out exactly once")
+    check(#emoted == emotesBefore + 1 and emoted[#emoted][1] == "SIT", "the storyteller did not sit down")
+    -- The pause (this timer fires at once) hands over the next part and says nothing.
+    check(#sent == b + 1, "the pause between parts spoke on its own")
+    check(st.index == 2 and st.mode == "ready", "the pause did not hand over the second part")
+
+    local told = st.story
+    ns.Story:Other()
+    check(st.story == told, "the story was swapped halfway through")
+
+    -- The key does what the button does, and only the first part sits.
+    Silvertongue_BindingStory()
+    check(#sent == b + 2 and sent[#sent].text == told.parts[2], "the story key did not tell the next part")
+    check(#emoted == emotesBefore + 1, "a later part sat down again")
+
+    -- Getting up ends it, silently. The parting line waits to be sent.
+    moving = true
+    ns.Story:Watch()
+    check(st.mode == "farewell", "getting up did not end the story")
+    check(#sent == b + 2, "getting up spoke on its own")
+    local leave = {}
+    for _, line in ipairs(ns.Phrases.CAMPFIRE.CAMP_LEAVE) do leave[line] = true end
+    Silvertongue_BindingStory()
+    check(#sent == b + 3 and leave[sent[#sent].text], "the parting line did not go out when sent")
+    check(not ns.Story:IsShown(), "the strip stayed after the parting line")
+    moving = false
+
+    -- Told to the end, it closes itself, one line per part.
+    ns.Story:Begin(button)
+    local parts = #st.story.parts
+    for _ = 1, parts do ns.Story:Continue() end
+    check(not ns.Story:IsShown(), "a finished story left its strip up")
+    check(#sent == b + 3 + parts, "a story of %d parts sent %d lines", parts, #sent - b - 3)
+
+    -- Walking away from a strip you never used just closes it.
+    local quiet = #sent
+    ns.Story:Begin(button)
+    campAura = nil
+    ns.Campfire:Check()
+    check(not ns.Campfire:IsActive(), "leaving the camp did not register")
+    check(shown == false, "the button stayed on the minimap after leaving the camp")
+    check(not ns.Story:IsShown(), "an unstarted story outlived the camp")
+    check(#sent == quiet, "leaving the camp spoke")
+
+    -- And away from a camp, the button does nothing even if clicked.
+    ns.Campfire.launcher.OnClick(button, "LeftButton")
+    check(not board:IsShown(), "the campfire menu opened away from any camp")
+end
 
 print(errors == 0 and "UI SMOKE: ALL CHECKS PASSED" or ("UI SMOKE: " .. errors .. " FAILURES"))
 print(string.format("messages sent during the whole run: %d (all via explicit Send calls)", #sent))

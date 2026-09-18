@@ -32,7 +32,8 @@ ns.defaults = {
         },
         favorites      = {},
         lastTab        = "GENERAL",
-        minimap        = { hide = false, minimapPos = 220 },
+        -- The campfire button's place on the minimap ring. Hidden until a camp.
+        campfire       = { hide = true, minimapPos = 220 },
         anchorsEnabled = true,
         menus          = {},
         anchors        = {},

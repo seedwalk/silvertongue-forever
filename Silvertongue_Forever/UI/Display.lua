@@ -146,7 +146,12 @@ function Display:Show(board, category, intent, text, row)
     -- Glued to the row you clicked. It is part of that menu, so it is placed
     -- fresh every time rather than remembering anywhere it has been.
     self.frame:ClearAllPoints()
-    if row then
+    local leftward = board.context and board.context.side == "LEFT"
+    if row and leftward then
+        -- The menu opened leftward, so the line goes further left, level with
+        -- the row, just outside the menu's edge.
+        self.frame:SetPoint("RIGHT", row, "LEFT", -(PAD + 2), 0)
+    elseif row then
         self.frame:SetPoint("LEFT", row, "RIGHT", PAD, 0)
     elseif board.frame then
         self.frame:SetPoint("LEFT", board.frame, "RIGHT", 2, 0)

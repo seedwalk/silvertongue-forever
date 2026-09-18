@@ -226,7 +226,7 @@ if asRogue[SHAMAN_ONLY] then fail("a rogue was served a shaman line") end
 -- keeps them from drifting back. A line that needs a people behind it goes in a
 -- race layer, not in the pool everybody draws on.
 local RACIAL = { "ancestor", "spirit", "horde", "orc", "warband", "thrall", "lok'tar", "kodo" }
-for _, category in ipairs({"GENERAL", "PARTY", "ATTITUDE", "PERSON", "TARGET", "ENEMY"}) do
+for _, category in ipairs({"GENERAL", "PARTY", "ATTITUDE", "PERSON", "TARGET", "ENEMY", "CAMPFIRE"}) do
     for intent, lines in pairs(ns.Phrases[category]) do
         for _, line in ipairs(lines) do
             for _, word in ipairs(RACIAL) do
@@ -241,7 +241,7 @@ end
 
 -- No shared pool may still carry class-specific words for everyone.
 local LEAKS = { "totem", "Totem", "the elements", "The elements" }
-for _, category in ipairs({"GENERAL", "PARTY", "HORDE", "ATTITUDE", "PERSON", "TARGET", "ENEMY"}) do
+for _, category in ipairs({"GENERAL", "PARTY", "HORDE", "ATTITUDE", "PERSON", "TARGET", "ENEMY", "CAMPFIRE"}) do
     for intent, lines in pairs(ns.Phrases[category]) do
         for _, line in ipairs(lines) do
             for _, word in ipairs(LEAKS) do
@@ -291,6 +291,8 @@ Engine:ForgetPlayer()
 -- Replacing. A race that declares an intent under `replace` must own it
 -- outright: none of the shared lines may survive.
 local TAUREN_ONLY = "Well met. The Earth Mother walks this road with you."
+-- Kept, and put back at the end: the rest of the suite needs the real lines.
+local realTauren, realTroll = ns.Phrases.SELF.RACE.TAUREN, ns.Phrases.SELF.RACE.TROLL
 ns.Phrases.SELF.RACE.TAUREN = {
     replace = { GENERAL = { HELLO = true } },
     GENERAL = { HELLO = { TAUREN_ONLY, "Peace, friend. There is no hurry here." } },
@@ -332,7 +334,7 @@ playerRace = "Scourge"
 Engine:ForgetPlayer()
 if not poolFor("GENERAL", "HELLO")[sharedHello] then fail("an unwritten race got no lines at all") end
 
-ns.Phrases.SELF.RACE.TAUREN, ns.Phrases.SELF.RACE.TROLL = nil, nil
+ns.Phrases.SELF.RACE.TAUREN, ns.Phrases.SELF.RACE.TROLL = realTauren, realTroll
 playerRace = "Orc"
 Engine:ForgetPlayer()
 
@@ -586,6 +588,62 @@ for _, token in ipairs(ns.EMOTE_LIST) do
     if ns.EmoteLabel(token) == "" then fail("emote %s has no label", token) end
 end
 if ns.EMOTE_LIST[1] ~= ns.EMOTE_NONE then fail("the no-gesture option is not first in the list") end
+
+-- The campfire. Stories are told a line at a time in /say, so every part has to
+-- stand on its own as a chat line: short enough to send, no placeholders the
+-- engine does not fill, no stray whitespace. A story meant for one people or
+-- one class names a token that exists, and the ones anyone can tell stay free
+-- of anyone's own words, like every other shared pool.
+local knownRaces = {}
+for race in pairs(ns.Phrases.SELF.RACE) do knownRaces[race] = true end
+local knownClasses = {}
+for class in pairs(ns.Phrases.SELF.CLASS) do knownClasses[class] = true end
+
+if type(ns.Stories) ~= "table" or #ns.Stories == 0 then fail("there are no campfire stories") end
+local sharedStories = 0
+for i, story in ipairs(ns.Stories or {}) do
+    local where = "story " .. i .. " (" .. tostring(story.title) .. ")"
+    if type(story.title) ~= "string" or story.title == "" then fail("%s has no title", where) end
+    if type(story.parts) ~= "table" or #story.parts < 2 then fail("%s is not told in parts", where) end
+    if story.race and not knownRaces[story.race] then fail("%s names no known race: %s", where, story.race) end
+    if story.class and not knownClasses[story.class] then fail("%s names no known class: %s", where, story.class) end
+    if not story.race and not story.class then sharedStories = sharedStories + 1 end
+    for j, part in ipairs(story.parts or {}) do
+        local at = where .. " part " .. j
+        if #part > 200 then fail("%s is %d bytes, too long for one line and the strip", at, #part) end
+        if part:match("^%s") or part:match("%s$") then fail("%s has stray whitespace", at) end
+        if part:find("{", 1, true) then fail("%s uses a placeholder, which a story part never fills: %s", at, part) end
+        if not story.race and not story.class then
+            for _, word in ipairs(RACIAL) do
+                if part:lower():find(word, 1, true) then
+                    fail("%s is anyone's story but belongs to one people: %s", at, part)
+                end
+            end
+        end
+    end
+end
+if sharedStories < 2 then fail("only %d stories anyone can tell; Other story needs more", sharedStories) end
+
+-- Sitting down sits, a toast cheers, and the parting line mid-story is there.
+if Engine:EmoteFor("CAMPFIRE", "CAMP_SIT", ns.Phrases.CAMPFIRE.CAMP_SIT[1]) ~= "SIT" then
+    fail("sitting down by the fire does not sit")
+end
+if Engine:EmoteFor("CAMPFIRE", "CAMP_TOAST", ns.Phrases.CAMPFIRE.CAMP_TOAST[1]) ~= "CHEER" then
+    fail("a toast does not cheer")
+end
+if #(ns.Phrases.CAMPFIRE.CAMP_LEAVE or {}) == 0 then fail("no parting line for a story cut short") end
+
+-- The fire speaks with the same layers as everything else: a Forsaken sits down
+-- as a Forsaken, and an orc never borrows that line.
+local COLD = "I do not feel the warmth anymore. I sit here for the company."
+playerRace, playerClass, playerFaction = "Scourge", "PALADIN", "Horde"
+Engine:ForgetPlayer()
+if not poolFor("CAMPFIRE", "CAMP_SIT")[COLD] then fail("a Forsaken at the fire never said his own line") end
+playerRace = "Orc"
+Engine:ForgetPlayer()
+if poolFor("CAMPFIRE", "CAMP_SIT")[COLD] then fail("an orc at the fire was given the Forsaken line") end
+playerRace, playerClass, playerFaction = "Orc", "SHAMAN", "Horde"
+Engine:ForgetPlayer()
 
 print(string.format("phrases: %d across %d pools", total, pools))
 print(string.format("PERSON.PRAISE pool with warlock context: %d distinct templates (generic %d)", count, genericPraise))

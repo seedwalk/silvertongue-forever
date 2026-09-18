@@ -36,5 +36,7 @@ UI\Contexts.lua
 UI\Anchors.lua
 UI\Whisper.lua
 UI\ChatLinks.lua
+UI\Story.lua
+UI\Campfire.lua
 
 Core.lua

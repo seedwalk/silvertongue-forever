@@ -2,4 +2,7 @@
     <Binding name="SILVERTONGUE_TOGGLE" category="BINDING_HEADER_SILVERTONGUE">
         if Silvertongue_BindingToggle then Silvertongue_BindingToggle(); end
     </Binding>
+    <Binding name="SILVERTONGUE_STORY" category="BINDING_HEADER_SILVERTONGUE">
+        if Silvertongue_BindingStory then Silvertongue_BindingStory(); end
+    </Binding>
 </Bindings>

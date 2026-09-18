@@ -1,4 +1,4 @@
--- Core.lua -- addon object, slash commands, minimap launcher.
+-- Core.lua -- addon object, slash commands, and the events everything else hangs off.
 
 local ADDON, ns = ...
 
@@ -109,44 +109,20 @@ end
 -- `header` attribute is not honoured and renders as raw text instead.
 BINDING_HEADER_SILVERTONGUE      = "Silvertongue"
 BINDING_NAME_SILVERTONGUE_TOGGLE = "Silvertongue: open/close"
+BINDING_NAME_SILVERTONGUE_STORY  = "Silvertongue: tell the next part of a story"
 
 function Silvertongue_BindingToggle()
     ns.Config:Toggle()
 end
 
+-- A key press counts as a real one to the game, so a story can be told from
+-- the keyboard a part at a time without reaching for the strip.
+function Silvertongue_BindingStory()
+    ns.Story:Continue()
+end
+
 local Silvertongue = LibStub("AceAddon-3.0"):NewAddon(ADDON, "AceEvent-3.0", "AceConsole-3.0")
 ns.addon = Silvertongue
-
-local ldb = LibStub("LibDataBroker-1.1", true)
-local icon = LibStub("LibDBIcon-1.0", true)
-
--- The rallying cry and the hold-on button both depend on who you are playing.
-local FACTION_CRY = { HORDE = "FOR_THE_HORDE", ALLIANCE = "FOR_THE_ALLIANCE" }
-
--- Right-click shortcuts. These fill the preview and open the window.
--- They never send anything on their own. An entry either names its pool, or
--- resolves one from the character at click time.
-local QUICK = {
-    {
-        label = "Battle cry", tab = "FACTION",
-        resolve = function()
-            local faction = ns.Engine:GetPlayerFaction()
-            return faction, faction and FACTION_CRY[faction] or nil
-        end,
-    },
-    { label = "Thanks",   category = "GENERAL", intent = "THANKS",   tab = "GENERAL" },
-    { label = "Ready",    category = "PARTY",   intent = "READY",    tab = "PARTY"   },
-    { label = "Wait",     category = "PARTY",   intent = "WAIT",     tab = "PARTY"   },
-    {
-        label = "Hold on", tab = "PARTY",
-        resolve = function()
-            -- A rogue scouts ahead where everyone else drinks.
-            return "PARTY", (ns.Engine:GetPlayerClass() == "ROGUE") and "SCOUT" or "MANA"
-        end,
-    },
-    { label = "Good Job", category = "PARTY",   intent = "GOOD_JOB", tab = "PARTY"   },
-    { label = "Edit phrases...", config = true },
-}
 
 local TAB_ARGS = {
     general  = "GENERAL",
@@ -168,28 +144,8 @@ function Silvertongue:OnInitialize()
     self:RegisterChatCommand("silvertongue", "HandleSlash")
     self:RegisterChatCommand("silver", "HandleSlash")
 
-    if ldb then
-        self.launcher = ldb:NewDataObject(ADDON, {
-            type = "launcher",
-            text = "Silvertongue",
-            icon = "Interface\\Icons\\Spell_Nature_GroundingTotem",
-            OnClick = function(_, button)
-                if button == "RightButton" then
-                    Silvertongue:ShowQuickMenu()
-                else
-                    ns.Config:Toggle()
-                end
-            end,
-            OnTooltipShow = function(tooltip)
-                tooltip:AddLine("Silvertongue")
-                tooltip:AddLine("Left-click: open Silvertongue.", 1, 1, 1)
-                tooltip:AddLine("Right-click: quick actions.", 1, 1, 1)
-            end,
-        })
-        if icon then
-            icon:Register(ADDON, self.launcher, self.db.profile.minimap)
-        end
-    end
+    -- The only minimap button is the campfire's, and only at a camp.
+    ns.Campfire:Register()
 end
 
 function Silvertongue:OnEnable()
@@ -205,6 +161,15 @@ function Silvertongue:OnEnable()
     end)
     self:RegisterEvent("PLAYER_ENTERING_WORLD", function()
         ns.Anchors:Refresh()
+        ns.Campfire:Check()
+    end)
+    -- The campfire buff comes and goes with the camp. In combat the game will
+    -- not say, and Check keeps the last answer until it will again.
+    self:RegisterEvent("UNIT_AURA", function(_, unit)
+        if unit == "player" then ns.Campfire:Check() end
+    end)
+    self:RegisterEvent("PLAYER_REGEN_ENABLED", function()
+        ns.Campfire:Check()
     end)
     -- Whose turn it is to be reachable changes with your selection and your
     -- group, and the window's invite and trade buttons say so.
@@ -238,6 +203,7 @@ function Silvertongue:OnEnable()
     ns.Log:Prune()
     ns.ChatLinks:Register()
     ns.Anchors:Refresh()
+    ns.Campfire:Check()
 end
 
 function Silvertongue:HandleSlash(input)
@@ -259,64 +225,7 @@ function Silvertongue:HandleSlash(input)
         ns.Config:Toggle()
     elseif TAB_ARGS[arg] then
         ns.Window:Show(TAB_ARGS[arg])
-    elseif arg == "minimap" then
-        local hidden = not self.db.profile.minimap.hide
-        self.db.profile.minimap.hide = hidden
-        if icon then
-            if hidden then icon:Hide(ADDON) else icon:Show(ADDON) end
-        end
-        self:Print(hidden and "Minimap button hidden." or "Minimap button shown.")
     else
-        self:Print("Usage: /silvertongue [panel|anchors|general|party|target|faction|class|attitude|minimap|probe|chatdebug]")
+        self:Print("Usage: /silvertongue [panel|anchors|general|party|target|faction|class|attitude|probe|chatdebug]")
     end
-end
-
--- A plain frame menu, so quick actions behave exactly like the panel buttons.
-function Silvertongue:ShowQuickMenu()
-    if not self.quickMenu then
-        local menu = ns.MakePanel(UIParent)
-        menu:EnableMouse(true)
-        menu:SetFrameStrata("FULLSCREEN_DIALOG")
-        menu:SetSize(130, #QUICK * 18 + 8)
-        menu:Hide()
-
-        for i, entry in ipairs(QUICK) do
-            local item = CreateFrame("Button", nil, menu)
-            item:SetSize(122, 18)
-            item:SetPoint("TOPLEFT", 4, -4 - (i - 1) * 18)
-            item:SetNormalFontObject("GameFontHighlightSmall")
-            item:SetHighlightTexture("Interface\\QuestFrame\\UI-QuestTitleHighlight")
-            item:SetText(entry.label)
-            item:GetFontString():SetPoint("LEFT", 4, 0)
-            item:SetScript("OnClick", function()
-                menu:Hide()
-                if entry.config then
-                    ns.Config:Toggle()
-                    return
-                end
-                ns.Window:Show(entry.tab)
-
-                local category, intent = entry.category, entry.intent
-                if entry.resolve then category, intent = entry.resolve() end
-                if not category or not intent then return end
-
-                ns.Preview:SetRecipient(nil)
-                ns.Preview:RequestOrReroll(category, intent, nil)
-            end)
-        end
-
-        menu:SetScript("OnLeave", function(self)
-            if not self:IsMouseOver() then self:Hide() end
-        end)
-        self.quickMenu = menu
-    end
-
-    local menu = self.quickMenu
-    menu:ClearAllPoints()
-    menu:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
-    if Minimap then
-        menu:ClearAllPoints()
-        menu:SetPoint("TOPRIGHT", Minimap, "BOTTOMLEFT", 0, 0)
-    end
-    menu:SetShown(not menu:IsShown())
 end
