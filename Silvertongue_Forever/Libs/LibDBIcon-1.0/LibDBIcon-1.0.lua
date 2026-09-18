@@ -78,7 +78,7 @@ local function getAnchors(frame)
 	return vhalf..hhalf, frame, (vhalf == "TOP" and "BOTTOM" or "TOP")..hhalf
 end
 
-local function onEnter()
+local function onEnter(this)
 	if isDraggingButton then return end
 
 	for _, button in next, lib.objects do
@@ -99,7 +99,7 @@ local function onEnter()
 	end
 end
 
-local function onLeave()
+local function onLeave(this)
 	lib.tooltip:Hide()
 
 	if not isDraggingButton then
@@ -160,7 +160,7 @@ do
 	end
 end
 
-local function onClick( )
+local function onClick(this, arg1)
 	-- A drag ends where the cursor happens to be, and for the duration of
 	-- the drag this button's hit rectangle covers the screen (see
 	-- beginDrag), so the release that ends a drag also reads as a click on
@@ -177,14 +177,14 @@ local function onClick( )
 	end
 end
 
-local function onMouseDown()
+local function onMouseDown(this)
 	this.isMouseDown = true
 	this.dragMoved = nil
 	this.icon:UpdateCoord()
-	pressDrag()
+	pressDrag(this)
 end
 
-local function onMouseUp()
+local function onMouseUp(this)
 	this.isMouseDown = false
 	this.icon:UpdateCoord()
 	endDrag(this)
@@ -193,7 +193,7 @@ end
 -- Hidden mid-drag (lib:Hide, an addon disabling its icon) must not leave a
 -- screen-wide hit rectangle behind -- that would swallow every click in the
 -- whole UI.
-local function onHide()
+local function onHide(this)
 	endDrag(this)
 end
 
@@ -354,7 +354,7 @@ do
 		updatePosition(button, pos)
 	end
 
-	local function onUpdate()
+	local function onUpdate(this)
 		local button = this
 
 		-- Still deciding whether this press is a click or a drag: don't
@@ -400,8 +400,7 @@ do
 
 	-- A press landed on the button. Nothing visible happens yet -- see
 	-- beginDrag for the point of no return.
-	function pressDrag()
-		local button = this
+	function pressDrag(button)
 		-- Real Blizzard clients start their drags from OnDragStart
 		-- instead; letting this run there would give every press a
 		-- second, competing start.
@@ -456,14 +455,14 @@ do
 	-- compensate for. The travel the client requires before OnDragStart
 	-- is also what keeps the button clickable here, which is why this
 	-- path needs no threshold of its own.
-	function onDragStart()
+	function onDragStart(this)
 		local button = this
 		if not button or button.dragLocked then return end
 		beginDrag(button)
 		button:SetScript("OnUpdate", onUpdate)
 	end
 
-	function onDragStop()
+	function onDragStop(this)
 		endDrag(this)
 	end
 end
@@ -630,7 +629,7 @@ if not lib.loggedIn then
 			end
 		end
 		lib.loggedIn = true
-		this:SetScript("OnEvent", nil)
+		f:SetScript("OnEvent", nil)
 	end)
 	f:RegisterEvent("PLAYER_LOGIN")
 end
@@ -742,13 +741,15 @@ do
 	-- both work fine (binding-level bug, not something fixable from
 	-- here). Hook manually instead, preserving any existing handler.
 	local origMinimapOnEnter = Minimap:GetScript("OnEnter")
-	Minimap:SetScript("OnEnter", function()
-		if origMinimapOnEnter then origMinimapOnEnter() end
+	Minimap:SetScript("OnEnter", function(self, ...)
+		-- With the frame, or Blizzard's own handler runs with a nil self and
+		-- errors inside its minimap code every time the mouse crosses it.
+		if origMinimapOnEnter then origMinimapOnEnter(self, ...) end
 		OnMinimapEnter()
 	end)
 	local origMinimapOnLeave = Minimap:GetScript("OnLeave")
-	Minimap:SetScript("OnLeave", function()
-		if origMinimapOnLeave then origMinimapOnLeave() end
+	Minimap:SetScript("OnLeave", function(self, ...)
+		if origMinimapOnLeave then origMinimapOnLeave(self, ...) end
 		OnMinimapLeave()
 	end)
 
