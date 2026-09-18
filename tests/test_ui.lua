@@ -2197,7 +2197,17 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     check(ns.Display:IsShown(), "picking Sit down filled nothing")
     check(#sent == before, "opening the campfire menu or picking from it spoke")
     local emotesBefore = #emoted
+    -- The moment the line goes out, nothing may have been redrawn under it. In
+    -- game, redrawing the menu between the sit gesture and the line cost the
+    -- line: the character sat and said nothing.
+    local realSend, stripOpenAtSend, redraws = SendChatMessage, nil, 0
+    SendChatMessage = function(...) stripOpenAtSend = ns.Display:IsShown(); return realSend(...) end
+    board.Open = function(...) redraws = redraws + 1; return ns.Board.Open(...) end
     ns.Display:Send("SAY")
+    SendChatMessage, board.Open = realSend, nil
+    check(stripOpenAtSend == true, "the strip was closed before the Sit down line went out")
+    check(redraws == 0, "the menu was redrawn in the middle of sending Sit down")
+    pause()
     check(#sent == before + 1 and sent[#sent].channel == "SAY", "Sit down did not go out once, in say")
     check(#emoted == emotesBefore + 1 and emoted[#emoted][1] == "SIT", "Sit down went out without sitting")
     check(ns.Campfire:IsSitting(), "sitting down through the menu did not count as sitting")
@@ -2217,6 +2227,7 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     ns.Campfire:Watch()
     moving = false
     check(not ns.Campfire:IsSitting(), "walking away did not count as standing")
+    pause()      -- the redraw waits a frame
     check(board:IsShown() and #board.context.intents == 1, "the open menu did not follow you standing up")
 
     DoEmote("SIT")                       -- a typed /sit

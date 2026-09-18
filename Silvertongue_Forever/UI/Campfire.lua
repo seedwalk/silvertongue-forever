@@ -92,7 +92,22 @@ function Campfire:SetSitting(on)
     on = on and true or false
     if on == (self.sitting == true) then return end
     self.sitting = on
-    self:Refresh()
+    self:ScheduleRefresh()
+end
+
+-- Never redraw in the middle of whatever changed your posture. The sit gesture
+-- arrives inside a send, between the gesture and the line, and redrawing the
+-- menu there -- closing the strip, reopening the board -- was the one thing
+-- that set Sit down apart from the toast. In game the character sat and said
+-- nothing, while the toast, whose gesture changes nothing, spoke fine. So the
+-- redraw waits for the next frame, when the send has finished.
+function Campfire:ScheduleRefresh()
+    if self.refreshPending then return end
+    self.refreshPending = true
+    C_Timer.After(0, function()
+        Campfire.refreshPending = false
+        Campfire:Refresh()
+    end)
 end
 
 function Campfire:StoodUp()
@@ -119,8 +134,11 @@ function Campfire:HookPosture()
     if self.hooked or not hooksecurefunc then return end
     self.hooked = true
 
+    -- A hook runs inside whatever called the game's function -- your typed /sit,
+    -- or the addon's own send -- so it must never throw into it.
     local function watch(name, fn)
-        if type(_G[name]) == "function" then hooksecurefunc(name, fn) end
+        if type(_G[name]) ~= "function" then return end
+        hooksecurefunc(name, function(...) pcall(fn, ...) end)
     end
     -- Typed /sit and /stand go through DoEmote, the same as the addon's own.
     watch("DoEmote", function(token)
