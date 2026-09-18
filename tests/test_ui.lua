@@ -1449,6 +1449,65 @@ for i = 1, 4 do
 end
 check(_G.SilvertongueAnchorPARTY_ALL ~= nil, "the group control was never built")
 
+-- The level text with no name, found by what it says.
+--
+-- On the 1.60 client the target's level is a font string two unnamed frames
+-- deep inside TargetFrame: no global, no field, nothing to look it up by. Four
+-- guesses at a name missed before anyone thought to walk the frame and read it.
+-- So it is found by its contents, and this is a frame shaped the way that one
+-- is: unnamed all the way down, with the level beside the name.
+do
+    local function fontString(text)
+        local fs = newMock("FontString")
+        fs.GetObjectType = function() return "FontString" end
+        fs.GetText = function() return text end
+        fs.GetName = function() return nil end
+        return fs
+    end
+
+    local level = fontString("36")            -- what UnitLevel says
+    local named = fontString("Grumgar")       -- the name, which must not win
+    local inner = newMock("Frame")
+    inner.GetName = function() return nil end
+    inner.GetRegions = function() return named, level end
+    inner.GetChildren = function() return end
+    local outer = newMock("Frame")
+    outer.GetName = function() return nil end
+    outer.GetRegions = function() return end
+    outer.GetChildren = function() return inner end
+
+    -- The target's own target shows a level too, from the wrong unit.
+    local decoyLevel = fontString("36")
+    local toT = newMock("Frame", "TargetFrameToT")
+    toT.GetName = function() return "TargetFrameToT" end
+    toT.GetRegions = function() return decoyLevel end
+    toT.GetChildren = function() return end
+
+    TargetFrame.GetRegions = function() return end
+    TargetFrame.GetChildren = function() return toT, outer end
+
+    local restoreTarget = target
+    target = { name = "Grumgar", className = "Warrior", classToken = "WARRIOR",
+               raceName = "Orc", raceToken = "ORC", faction = "Horde" }
+    ns.Anchors.targetLevelAnchored = nil
+    ns.Anchors:UpdateTarget()
+
+    check(ns.Anchors.targetLevelAnchored == true,
+          "the level text was never found, so the bubble stayed on the frame")
+    local said = ns.Anchors:DescribeAnchors()
+    check(said[2]:find("found by its text", 1, true) ~= nil,
+          "the target bubble did not report how it was anchored: %s", said[2])
+
+    -- And it is looked up once, not on every target change.
+    local calls = 0
+    local realGetChildren = TargetFrame.GetChildren
+    TargetFrame.GetChildren = function(...) calls = calls + 1 return realGetChildren(...) end
+    ns.Anchors:UpdateTarget()
+    check(calls == 0, "it walked the whole target frame again on a target change")
+    TargetFrame.GetChildren = realGetChildren
+    target = restoreTarget
+end
+
 -- Where the two unit frame bubbles hung themselves, and that asking cannot
 -- itself break the addon.
 --
@@ -1465,8 +1524,8 @@ do
     check(#said == 2, "the anchors did not report themselves")
     check(said[1]:find("PlayerLevelText", 1, true) ~= nil,
           "the player bubble did not use the level text it was given: %s", said[1])
-    check(said[2]:find("no level text found", 1, true) ~= nil,
-          "the target bubble claimed a level text this client does not have: %s", said[2])
+    check(said[2]:find("hangs off:", 1, true) ~= nil,
+          "the target bubble did not report where it hung itself: %s", said[2])
 end
 check(_G.SilvertongueAnchorPARTY_ALL.__point ~= nil, "the group control has no anchor")
 -- It says what it is. The four member bubbles hang off frames that name the

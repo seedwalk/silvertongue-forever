@@ -296,6 +296,58 @@ local TARGET_LEVEL = {
     { "TargetFrame.levelText", function() return TargetFrame.levelText end },
 }
 
+-- The level text on this client has no name at all. It is a font string two
+-- unnamed frames deep inside TargetFrame, so there is no global to look up and
+-- no field to reach for, and four guesses at a name missed for that reason
+-- rather than for being the wrong guesses.
+--
+-- What it does have is its contents: it reads back the target's level. So it is
+-- found by asking every font string on the frame what it says and taking the
+-- one that agrees with UnitLevel.
+--
+-- That needs a target, so it cannot be done when the control is built. It is
+-- tried on each target change until it lands, and then kept.
+local function findLevelText()
+    if not UnitExists or not UnitExists("target") then return nil end
+    local level = UnitLevel and UnitLevel("target")
+    -- Anything far enough above you reads "??" instead of a number.
+    local want = (level and level > 0) and tostring(level) or "??"
+    local name = UnitName and UnitName("target")
+    if want == name then return nil end
+
+    local found
+    local function walk(frame, depth)
+        if found or not frame or depth > 3 then return end
+
+        -- The target's own target carries a second unit's level, which would
+        -- match just as well from the wrong frame.
+        local fname = select(2, pcall(function() return frame:GetName() end))
+        if depth > 0 and fname == "TargetFrameToT" then return end
+
+        local ok, regions = pcall(function() return { frame:GetRegions() } end)
+        if ok then
+            for _, region in ipairs(regions) do
+                local kind = select(2, pcall(function() return region:GetObjectType() end))
+                if kind == "FontString" then
+                    local text = select(2, pcall(function() return region:GetText() end))
+                    if text == want and text ~= name then
+                        found = region
+                        return
+                    end
+                end
+            end
+        end
+
+        local okc, children = pcall(function() return { frame:GetChildren() } end)
+        if okc then
+            for _, child in ipairs(children) do walk(child, depth + 1) end
+        end
+    end
+
+    pcall(walk, TargetFrame, 0)
+    return found
+end
+
 local PLAYER_TABS = { "GENERAL", "FACTION", "CLASS", "ATTITUDE" }
 
 function Anchors:CreatePlayer()
@@ -428,8 +480,26 @@ end
 -- one switch, not one per person -- but which rows it holds is recomputed, and
 -- an open phrase menu is refilled for whoever is selected now, or closed when
 -- there is nobody left to talk to.
+-- Moves the bubble under the level the moment a target makes the level text
+-- findable. Until then it sits on TargetFrame, which is visible and wrong
+-- rather than invisible and wrong.
+function Anchors:AnchorTargetToLevel()
+    if self.targetLevelAnchored then return end
+    local control = self.targetControl
+    if not control then return end
+
+    local region = findLevelText()
+    if not region then return end
+
+    self.targetLevelAnchored = true
+    anchoredTo.TARGET = "an unnamed font string, found by its text"
+    control:ClearAllPoints()
+    control:SetPoint("TOPLEFT", region, "BOTTOMLEFT", -3, -3)
+end
+
 function Anchors:UpdateTarget()
     self:CreateTarget()
+    self:AnchorTargetToLevel()
     local control = self.targetControl
     if not control then return end
 
@@ -565,6 +635,51 @@ function Anchors:DescribeParty()
         lines[#lines + 1] = "  member " .. i .. ": "
             .. (frame and (frame:GetName() or "an unnamed frame") or "no frame found, using the screen")
     end
+    return lines
+end
+
+-- Every font string on the target frame, and what it says.
+--
+-- Four guesses at the name of the level text have now missed, which is the
+-- point at which guessing stops being worth anything: this walks the frame and
+-- reports what is actually there. The one reading back the target's level is
+-- the one to anchor to, whatever it turned out to be called.
+--
+-- Two levels deep, because the modern layout keeps the text on a child frame
+-- rather than on the unit frame itself. Everything is behind pcall: a probe
+-- that errors tells you nothing, and it runs on a client nobody has mapped.
+function Anchors:DescribeTargetFrame()
+    local lines = {}
+    local seen = 0
+
+    local function walk(frame, depth, path)
+        if not frame or depth > 2 or seen > 40 then return end
+
+        local ok, regions = pcall(function() return { frame:GetRegions() } end)
+        if ok then
+            for _, region in ipairs(regions) do
+                local kind = select(2, pcall(function() return region:GetObjectType() end))
+                if kind == "FontString" then
+                    seen = seen + 1
+                    local name = select(2, pcall(function() return region:GetName() end))
+                    local text = select(2, pcall(function() return region:GetText() end))
+                    lines[#lines + 1] = "  " .. path .. tostring(name or "(unnamed)")
+                        .. " = " .. tostring(text)
+                end
+            end
+        end
+
+        local okc, children = pcall(function() return { frame:GetChildren() } end)
+        if okc then
+            for _, child in ipairs(children) do
+                local name = select(2, pcall(function() return child:GetName() end))
+                walk(child, depth + 1, path .. tostring(name or "(unnamed)") .. " > ")
+            end
+        end
+    end
+
+    pcall(walk, TargetFrame, 0, "")
+    if #lines == 0 then lines[1] = "  nothing readable on TargetFrame" end
     return lines
 end
 
