@@ -2115,8 +2115,10 @@ check(not board:IsShown(), "closing the window left its menu on screen")
 -- ---------------------------------------------------------------------------
 ;(function()
     local campAura, aurasSecret, moving = nil, false, false
-    local SPELL = 1289723
-    C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == SPELL then return campAura end end }
+    -- 1289723 at a fire already in the world, 1229739 at one a player set up.
+    local SPELL, PLAYER_FIRE = 1289723, 1229739
+    local campSpell = SPELL
+    C_UnitAuras = { GetPlayerAuraBySpellID = function(id) if id == campSpell then return campAura end end }
     C_Secrets = { ShouldAurasBeSecret = function() return aurasSecret end }
     IsPlayerMoving = function() return moving end
     GetTime = function() return 1000 end
@@ -2124,14 +2126,18 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     -- as the client has it: it runs after the original and cannot change it.
     function SitStandOrDescendStart() end
     function JumpOrAscendStart() end
-    hooksecurefunc = function(name, fn)
-        local original = _G[name]
-        _G[name] = function(...)
+    hooksecurefunc = function(tbl, name, fn)
+        if type(tbl) ~= "table" then tbl, name, fn = _G, tbl, name end
+        local original = tbl[name]
+        tbl[name] = function(...)
             local results = { original(...) }
             fn(...)
             return unpack(results)
         end
     end
+    -- Since 12.0 the emote lives in C_ChatInfo, and the addon sends through it.
+    local realChatInfo = C_ChatInfo
+    C_ChatInfo = { PerformEmote = function(token, target) emoted[#emoted + 1] = { token, target } end }
     -- A timer that waits until it is told to fire, so the pause between parts
     -- can be seen rather than skipped.
     local realTimer = C_Timer
@@ -2152,6 +2158,16 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     check(ns.Campfire.db.hide == true, "the campfire button was registered visible")
     ns.Campfire:Check()
     check(not ns.Campfire:IsActive(), "a camp with no campfire buff")
+
+    -- A fire a player set up gives the buff under its own spell.
+    campSpell, campAura = PLAYER_FIRE, { spellId = PLAYER_FIRE, name = "Welcoming Campfire" }
+    ns.Campfire:Check()
+    check(ns.Campfire:IsActive(), "a fire a player set up did not count as a camp")
+    campAura = nil
+    ns.Campfire:Check()
+    pause()
+    check(not ns.Campfire:IsActive(), "leaving a player's fire did not register")
+    campSpell = SPELL
 
     campAura = AT_CAMP
     ns.Campfire:Check()
@@ -2230,6 +2246,30 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     pause()      -- the redraw waits a frame
     check(board:IsShown() and #board.context.intents == 1, "the open menu did not follow you standing up")
 
+    -- The buff lapses for a few seconds every minute while you sit. That gap
+    -- is not leaving: nothing closes and you are still sitting.
+    C_ChatInfo.PerformEmote("SIT")
+    pause()
+    ns.Campfire:Board():Close()
+    ns.Campfire:Toggle(button)
+    campAura = nil
+    ns.Campfire:Check()
+    check(ns.Campfire:IsActive() and shown == "Silvertongue_Campfire", "the minute's gap in the buff hid the button")
+    check(ns.Campfire:IsSitting(), "the minute's gap in the buff stood you up")
+    check(board:IsShown(), "the minute's gap in the buff closed the menu")
+    campAura = AT_CAMP
+    ns.Campfire:Check()
+    pause()
+    check(ns.Campfire:IsActive() and ns.Campfire:IsSitting(), "the buff coming back after the gap was taken as leaving")
+    check(#board.context.intents == 2, "after the gap the menu went back to Sit down")
+    C_ChatInfo.PerformEmote("STAND")    -- a typed /stand, the 12.0 way
+    check(not ns.Campfire:IsSitting(), "a typed /stand through PerformEmote did not count as standing")
+    ns.Campfire:Board():Close()
+
+    C_ChatInfo.PerformEmote("SIT")       -- a typed /sit, the 12.0 way
+    check(ns.Campfire:IsSitting(), "a typed /sit through PerformEmote did not count as sitting")
+    DoEmote("STAND")
+    check(not ns.Campfire:IsSitting(), "a typed /stand through DoEmote did not count as standing")
     DoEmote("SIT")                       -- a typed /sit
     check(ns.Campfire:IsSitting(), "a typed /sit did not count as sitting")
     DoEmote("STAND")                     -- and /stand
@@ -2339,6 +2379,8 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     ns.Story:Continue()
     campAura = nil
     ns.Campfire:Check()
+    check(ns.Campfire:IsActive(), "the camp counted as left before the grace ran out")
+    pause()
     check(not ns.Campfire:IsActive(), "leaving the camp did not register")
     check(shown == false, "the button stayed on the minimap after leaving the camp")
     check(not ns.Campfire:IsSitting(), "still sitting after leaving the camp")
@@ -2352,6 +2394,7 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     local quiet = #sent
     campAura = nil
     ns.Campfire:Check()
+    pause()
     check(not ns.Story:IsShown(), "an unstarted story outlived the camp")
     check(#sent == quiet, "leaving the camp spoke")
 
@@ -2360,6 +2403,7 @@ check(not board:IsShown(), "closing the window left its menu on screen")
     check(not board:IsShown(), "the campfire menu opened away from any camp")
 
     C_Timer = realTimer
+    C_ChatInfo = realChatInfo
 end)()
 
 print(errors == 0 and "UI SMOKE: ALL CHECKS PASSED" or ("UI SMOKE: " .. errors .. " FAILURES"))

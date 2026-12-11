@@ -3,7 +3,13 @@
 -- WoW Forever puts a buff on you while you are near a campfire, "Welcoming
 -- Campfire", and keeps it on for as long as you stay. That is the whole signal:
 -- have it and you are at a camp, lose it and you have left. Measured in game on
--- 2026-09-18 as spell 1289723, icon 135805.
+-- 2026-09-18 as spell 1289723, icon 135805, at a fire that was already in the
+-- world. A fire a player sets up gives the same buff under another spell,
+-- 1229739 (a /dump in game, in DynamicCam's camping situation), so both count.
+--
+-- The buff lasts a minute and the camp puts it back about five seconds after
+-- it runs out, for as long as you stay. So a missing buff is not yet a camp
+-- left behind: only one that stays missing for longer than that gap is.
 --
 -- Auras can be read out of combat and throw in it ("Auras cannot be accessed
 -- when secret"), so the game is asked first and the read is wrapped anyway.
@@ -15,11 +21,13 @@ local ADDON, ns = ...
 local Campfire = {}
 ns.Campfire = Campfire
 
-Campfire.SPELL = 1289723
-Campfire.ICON  = 135805
+-- Player fire first: it is the one you are likelier to be sitting at.
+Campfire.SPELLS = { 1229739, 1289723 }
+Campfire.ICON   = 135805
 
 local BUTTON = "Silvertongue_Campfire"
 local POLL   = 0.2       -- how often to look for movement while sitting
+local GRACE  = 10        -- seconds without the buff before the camp is left
 
 local SAY = { key = "SAY", label = "Say", hint = "Said aloud, to everyone around the fire." }
 
@@ -33,19 +41,44 @@ end
 function Campfire:Aura()
     if aurasAreSecret() then return nil, true end
     if not (C_UnitAuras and C_UnitAuras.GetPlayerAuraBySpellID) then return nil, true end
-    local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, Campfire.SPELL)
-    if not ok then return nil, true end
-    return aura, false
+    for _, spell in ipairs(Campfire.SPELLS) do
+        local ok, aura = pcall(C_UnitAuras.GetPlayerAuraBySpellID, spell)
+        if not ok then return nil, true end
+        if aura then return aura, false end
+    end
+    return nil, false
 end
 
 function Campfire:IsActive()
     return self.active == true
 end
 
+-- Arriving counts at once. Leaving counts only once the buff has been gone for
+-- GRACE seconds: the camp lets it lapse for a few seconds every minute, and
+-- taking that gap for leaving would hide the button, close the menu and stand
+-- you up while you sat right there.
 function Campfire:Check()
     local aura, unknown = self:Aura()
     if unknown then return end
-    self:SetActive(aura ~= nil)
+    if aura then
+        self.leaving = nil
+        self:SetActive(true)
+        return
+    end
+    if not self.active or self.leaving then return end
+    local token = {}
+    self.leaving = token
+    C_Timer.After(GRACE, function()
+        if Campfire.leaving ~= token then return end
+        local again, stillUnknown = Campfire:Aura()
+        if stillUnknown then
+            -- The game stopped saying in the meantime; ask again when it will.
+            Campfire.leaving = nil
+            return
+        end
+        Campfire.leaving = nil
+        Campfire:SetActive(again ~= nil)
+    end)
 end
 
 function Campfire:SetActive(on)
@@ -136,21 +169,26 @@ function Campfire:HookPosture()
 
     -- A hook runs inside whatever called the game's function -- your typed /sit,
     -- or the addon's own send -- so it must never throw into it.
-    local function watch(name, fn)
-        if type(_G[name]) ~= "function" then return end
-        hooksecurefunc(name, function(...) pcall(fn, ...) end)
+    local function watch(tbl, name, fn)
+        if type(tbl) ~= "table" or type(tbl[name]) ~= "function" then return end
+        local safe = function(...) pcall(fn, ...) end
+        if tbl == _G then hooksecurefunc(name, safe) else hooksecurefunc(tbl, name, safe) end
     end
-    -- Typed /sit and /stand go through DoEmote, the same as the addon's own.
-    watch("DoEmote", function(token)
+    local function emote(token)
         token = type(token) == "string" and token:upper() or nil
         if token == "SIT" then ns.Campfire:SetSitting(true)
         elseif token == "STAND" then ns.Campfire:StoodUp() end
-    end)
+    end
+    -- Since 12.0 an emote is C_ChatInfo.PerformEmote, and DoEmote is kept only
+    -- as a deprecated wrapper. Whichever of the two a typed /sit goes through,
+    -- one of these sees it; when both do, sitting twice is still sitting.
+    watch(_G, "DoEmote", emote)
+    watch(C_ChatInfo, "PerformEmote", emote)
     -- The sit key sits you down or stands you up, whichever you are not.
-    watch("SitStandOrDescendStart", function()
+    watch(_G, "SitStandOrDescendStart", function()
         ns.Campfire:SetSitting(not ns.Campfire:IsSitting())
     end)
-    watch("JumpOrAscendStart", function() ns.Campfire:StoodUp() end)
+    watch(_G, "JumpOrAscendStart", function() ns.Campfire:StoodUp() end)
 end
 
 -- ---------------------------------------------------------------------------

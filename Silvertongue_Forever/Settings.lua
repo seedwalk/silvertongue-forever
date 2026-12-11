@@ -61,8 +61,10 @@ function ns.SendPhrase(text, channel, recipient, emote, emoteTarget)
         text = text:sub(1, ns.MAX_MESSAGE)
     end
 
-    if emote and emote ~= ns.EMOTE_NONE and DoEmote then
-        DoEmote(emote, emoteTarget)
+    -- C_ChatInfo.PerformEmote since 12.0; DoEmote is its deprecated wrapper.
+    local perform = (C_ChatInfo and C_ChatInfo.PerformEmote) or DoEmote
+    if emote and emote ~= ns.EMOTE_NONE and perform then
+        perform(emote, emoteTarget)
     end
 
     -- A named recipient is enough on its own. The target-based check below is
